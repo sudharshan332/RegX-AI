@@ -117,7 +117,15 @@ function renderCell(tc, colKey) {
         </span>
       );
     case 'jita_task_id': {
-      const taskId = normalizeJitaTaskIdList([tc.jita_task_id])[0];
+      const raw = String(tc.jita_task_id || '').trim();
+      if (raw.startsWith('manual_update_by_')) {
+        return (
+          <span className="tc-manual-run" title="Engineer-triggered run (no Jita task)">
+            {raw}
+          </span>
+        );
+      }
+      const taskId = normalizeJitaTaskIdList([raw])[0];
       if (!taskId) return '—';
       const href = buildJitaResultsUrl([taskId]);
       return (
@@ -668,9 +676,17 @@ export default function TestcaseManagement() {
         byName[tc.name] ? { ...tc, jita_task_id: byName[tc.name] } : tc
       )));
       const ids = normalizeJitaTaskIdList(names.map(name => byName[name]));
+      const manualCount = names.filter(name => String(byName[name] || '').startsWith('manual_update_by_')).length;
       if (!ids.length) {
         setJitaPages([]);
-        showToast('TCMS returned no Jita task IDs for the filtered testcases.', 'error');
+        if (manualCount) {
+          showToast(
+            `${manualCount} filtered testcase${manualCount === 1 ? '' : 's'} ${manualCount === 1 ? 'was' : 'were'} engineer-triggered (no Jita task).`,
+            'info',
+          );
+        } else {
+          showToast('TCMS returned no Jita task IDs for the filtered testcases.', 'error');
+        }
         return;
       }
       const pages = buildJitaResultsUrls(ids).map(url => {

@@ -1222,16 +1222,18 @@ def nutest_branch_from_agave_task(task):
 # ======================================================
 # Flask Endpoint
 # ======================================================
-def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, merge=True):
+def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, merge=True, fetch_all=False):
     """
     Fetch test results for multiple tasks in batch.
 
     Args:
         task_ids: List of task IDs to fetch results for
-        limit: Number of results to fetch (default: 2000)
+        limit: Number of results to fetch per page (default: 2000)
         timeout: Request timeout in seconds (default: 120)
         merge: If True (default), JITA merges duplicate testcases across tasks.
                Handover / JITA analysis needs merge=False to count per-run passes.
+        fetch_all: If True, follow ``total`` page by page. Default stays one page
+               so existing callers keep the previous response.
 
     Returns:
         List of test results
@@ -1249,59 +1251,60 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
     
     logger.info(
         f"Fetching test results for {len(task_ids)} tasks "
-        f"(timeout: {timeout}s, limit: {limit}, merge={bool(merge)})"
+        f"(timeout: {timeout}s, limit: {limit}, merge={bool(merge)}, fetch_all={bool(fetch_all)})"
     )
-    
-    # Correct payload structure: raw_query + merge at top level
-    payload = {
-        "raw_query": {
-            "agave_task_id": {
-                "$in": [{"$oid": tid} for tid in task_ids]
-            }
-        },
-        "only": (
-            "_id,test,status,agave_task_id,jira_tickets,triaged_by,exception_summary,"
-            "test_log_url,comments"
-        ),
-        "start": 0,
-        "limit": limit,
-        "sort": "agave_task_id,status",
-        "merge": bool(merge),
-    }
-    
-    # Log payload for verification
-    #logger.info(f"[agave_test_results API] Payload: {json.dumps(payload, indent=2)}")
-    #logger.info(f"[agave_test_results API] merge parameter: {payload.get('merge')}")
     logger.info(f"[agave_test_results API] Number of task_ids in query: {len(task_ids)}")
-    
+
+    max_pages = 40 if fetch_all else 1
+    collected = []
+    start = 0
     try:
-        resp = session.post(
-            f"{JITA_BASE}/reports/agave_test_results",
-            json=payload,
-            timeout=timeout
-        )
-        
-        resp.raise_for_status()
-        response_data = resp.json()
-        results = response_data.get("data", [])
-        total = response_data.get("total", 0)
-        
-        # Log response info
-        logger.info(f"[agave_test_results API] Response - Total: {total}, Returned: {len(results)}, Merge enabled: {payload.get('merge')}")
-        if results:
-            # Log sample test names to verify merge (first 3 unique test names)
-            sample_tests = []
-            seen_sample = set()
-            for r in results:
-                test_name = r.get("test", {}).get("name", "")
-                if test_name and test_name not in seen_sample and len(sample_tests) < 3:
-                    sample_tests.append(test_name)
-                    seen_sample.add(test_name)
-            logger.info(f"[agave_test_results API] Sample test names (first 3 unique): {sample_tests}")
-        
-        logger.info(f"Fetched {len(results)} merged test results from {len(task_ids)} tasks")
-        return results
-        
+        for _page in range(max_pages):
+            payload = {
+                "raw_query": {
+                    "agave_task_id": {
+                        "$in": [{"$oid": tid} for tid in task_ids]
+                    }
+                },
+                "only": (
+                    "_id,test,status,agave_task_id,jira_tickets,triaged_by,exception_summary,"
+                    "test_log_url,comments"
+                ),
+                "start": start,
+                "limit": limit,
+                "sort": "agave_task_id,status",
+                "merge": bool(merge),
+            }
+            resp = session.post(
+                f"{JITA_BASE}/reports/agave_test_results",
+                json=payload,
+                timeout=timeout
+            )
+            resp.raise_for_status()
+            response_data = resp.json()
+            results = response_data.get("data") or []
+            total = response_data.get("total", 0) or 0
+            logger.info(
+                "[agave_test_results API] Response - Total: %s, Returned: %s, start: %s, Merge enabled: %s",
+                total, len(results), start, payload.get("merge"),
+            )
+            if results and start == 0:
+                sample_tests = []
+                seen_sample = set()
+                for r in results:
+                    test_name = (r.get("test") or {}).get("name", "") if isinstance(r, dict) else ""
+                    if test_name and test_name not in seen_sample and len(sample_tests) < 3:
+                        sample_tests.append(test_name)
+                        seen_sample.add(test_name)
+                logger.info(f"[agave_test_results API] Sample test names (first 3 unique): {sample_tests}")
+            collected.extend(results)
+            start += len(results)
+            if not fetch_all or not results or len(results) < limit:
+                break
+            if total and start >= total:
+                break
+        logger.info(f"Fetched {len(collected)} test results from {len(task_ids)} tasks")
+        return collected
     except requests.exceptions.Timeout as e:
         logger.error(f"Timeout fetching test results: {e}")
         raise requests.exceptions.Timeout(
@@ -13989,36 +13992,100 @@ def _fetch_tags_for_testcases(testcases, branch_key):
     return testcases
 
 
+# Completed runs only. In-progress / skipped rows have no usable Jita task.
+_TCMS_RESULT_EXCLUDED_STATUSES = (
+    "pending", "aborted", "killed", "notrun", "running", "skipped",
+)
+_MANUAL_RUN_PREFIX = "manual_update_by_"
+
+
+def _manual_runner_label(runner):
+    """Engineer-triggered runs have no Jita task. Label: manual_update_by_<user>."""
+    name = (runner or "").strip()
+    if "@" in name:
+        name = name.split("@", 1)[0]
+    name = re.sub(r"\s+", "_", name)
+    name = re.sub(r"[^A-Za-z0-9._-]", "", name)
+    if not name:
+        return ""
+    return f"{_MANUAL_RUN_PREFIX}{name}"
+
+
 def _jita_task_id_from_result(row):
-    """TCMS stores the Jita task under additional_data.jita_task_id.$oid."""
+    """
+    Jita task OID, or a manual-run label when TCMS runner is an engineer.
+
+    Jita runs store the task at additional_data.jita_task_id.$oid.
+    A non-jita runner (an engineer username) is a manual execution and has no task id.
+    """
     if not isinstance(row, dict):
         return ""
-    extra = row.get("additional_data") or {}
-    return _extract_mongo_oid(extra.get("jita_task_id") or row.get("jita_task_id"))
+    runner = str(row.get("runner") or "").strip()
+    if runner and runner.lower() != "jita":
+        return _manual_runner_label(runner)
+    extra = row.get("additional_data") if isinstance(row.get("additional_data"), dict) else {}
+    return _extract_mongo_oid(
+        extra.get("jita_task_id")
+        or row.get("jita_task_id")
+        or row.get("agave_task_id")
+        or extra.get("agave_task_id")
+    )
 
 
-def _latest_test_result(name, repo_branch):
-    """Latest failed/warning/infra/timeout test_results row for a name."""
-    raw_query = json.dumps({
-        "test_case.name": name,
-        "test_case.repo_branch": repo_branch,
-        "test_case.framework": "nutest-py3-tests",
-        "status": {"$in": ["failed", "warning", "infraerror", "timeout"]},
-    })
+def _pick_result_row(rows):
+    """Latest completed run only: data[0] when the API is sorted by -start_time."""
+    for row in rows or []:
+        if isinstance(row, dict):
+            return row
+    return None
+
+
+def _query_tcms_test_results(raw_query, sort="-start_time", limit=10):
     url = (
         "https://tcms.eng.nutanix.com/api/v1/test_results"
-        f"?raw_query={urllib.parse.quote(raw_query)}&sort=-end_time&limit=6"
+        f"?raw_query={urllib.parse.quote(raw_query)}&sort={sort}&limit={limit}"
     )
     resp = requests.get(url, auth=_tcms_auth(), verify=False, timeout=30)
     if resp.status_code != 200:
-        return None
+        return []
     rows = resp.json().get("data") or []
-    return rows[0] if rows else None
+    return rows if isinstance(rows, list) else []
+
+
+def _latest_test_result(name, repo_branch):
+    """Latest completed test_results row for a name (Jita or engineer-triggered)."""
+    primary = json.dumps({
+        "test_case.name": name,
+        "test_case.service": "NutestPy3Tests",
+        "test_case.repo_branch": repo_branch,
+        "test_case.package_type": "tar",
+        "status": {"$nin": list(_TCMS_RESULT_EXCLUDED_STATUSES)},
+    })
+    rows = _query_tcms_test_results(primary, sort="-start_time", limit=10)
+    if not rows:
+        # Keep the previous failed-result lookup when the broader query matches nothing.
+        fallback = json.dumps({
+            "test_case.name": name,
+            "test_case.repo_branch": repo_branch,
+            "test_case.framework": "nutest-py3-tests",
+            "status": {"$in": ["failed", "warning", "infraerror", "timeout"]},
+        })
+        rows = _query_tcms_test_results(fallback, sort="-end_time", limit=6)
+    return _pick_result_row(rows)
 
 
 def _apply_latest_result(tc, row):
     row = row or {}
     tc["jita_task_id"] = _jita_task_id_from_result(row)
+    runner = str(row.get("runner") or "").strip()
+    if runner:
+        tc["runner"] = runner
+    status = str(row.get("status") or "").strip()
+    if status:
+        tc["last_status"] = status
+    start = row.get("start_time")
+    if isinstance(start, dict) and start.get("$date"):
+        tc["last_run_date"] = datetime.utcfromtimestamp(start["$date"] / 1000).strftime("%Y-%m-%d %H:%M")
     extra = row.get("additional_data") or {}
     stage = extra.get("fail_stage")
     if stage:
@@ -14319,6 +14386,15 @@ def testcase_mgmt_jita_task_ids():
             continue
         if match.get("jita_task_id"):
             tc["jita_task_id"] = match["jita_task_id"]
+            changed = True
+        if match.get("runner"):
+            tc["runner"] = match["runner"]
+            changed = True
+        if match.get("last_status"):
+            tc["last_status"] = match["last_status"]
+            changed = True
+        if match.get("last_run_date"):
+            tc["last_run_date"] = match["last_run_date"]
             changed = True
         if match.get("fail_stage"):
             tc["fail_stage"] = match["fail_stage"]

@@ -1090,37 +1090,55 @@ def _prefer_result(existing, incoming):
             tags.append(label)
 
 
+def _summary_record(item):
+    """One TCMS row, using the latest pass entry on that document."""
+    if not isinstance(item, dict):
+        return None
+    tc = item.get("test_case") if isinstance(item.get("test_case"), dict) else {}
+    name = str(item.get("name") or tc.get("name") or "").strip()
+    if not name:
+        return None
+    run = _branch_run(item)
+    status = str(run.get("status") or "").strip()
+    components = _component_names(item)
+    return {
+        "name": name,
+        "status": status,
+        "result": _result_kind(status),
+        "qi": _published_qi(item),
+        "component": components[0],
+        "components": components,
+        "triaged": _triaged(run),
+        "tickets": _ticket_ids(run.get("tickets")) or _ticket_ids(item.get("tickets")),
+        "tags": [],
+        "run_time": _run_time(run),
+    }
+
+
 def summary_records(rows):
     """One row per test name. A pass beats a fail, which beats no result."""
     by_name = {}
     for item in rows or []:
-        if not isinstance(item, dict):
+        record = _summary_record(item)
+        if record is None:
             continue
-        tc = item.get("test_case") if isinstance(item.get("test_case"), dict) else {}
-        name = str(item.get("name") or tc.get("name") or "").strip()
-        if not name:
-            continue
-        run = _branch_run(item)
-        status = str(run.get("status") or "").strip()
-        components = _component_names(item)
-        record = {
-            "name": name,
-            "status": status,
-            "result": _result_kind(status),
-            "qi": _published_qi(item),
-            "component": components[0],
-            "components": components,
-            "triaged": _triaged(run),
-            "tickets": _ticket_ids(run.get("tickets")) or _ticket_ids(item.get("tickets")),
-            "tags": [],
-        }
-        key = name.lower()
+        key = record["name"].lower()
         current = by_name.get(key)
         if current is None:
             by_name[key] = record
         else:
             _prefer_result(current, record)
     return list(by_name.values())
+
+
+def comparison_tcms_records(rows):
+    """Every TCMS row, with run time, so comparison can keep the newest run."""
+    records = []
+    for item in rows or []:
+        record = _summary_record(item)
+        if record is not None:
+            records.append(record)
+    return records
 
 
 def _execution(records):
@@ -1604,7 +1622,13 @@ def _jita_name(row):
     return ""
 
 
+def _jita_recency(record):
+    """Newest JITA row wins. end_time, then task id. Matches latest_jita_by_test."""
+    return (_epoch(record.get("task_time")), str(record.get("task_id") or ""))
+
+
 def _index_results(rows, label):
+    """One row per test: the newest run on this tag, not a pass over a fail."""
     indexed = {}
     for row in rows or []:
         if not isinstance(row, dict):
@@ -1619,16 +1643,38 @@ def _index_results(rows, label):
             "result": _result_kind(status),
             "qi": None,
             "component": "",
-            "tickets": [],
+            "tickets": _jita_tickets(row),
             "tags": [label] if label else [],
+            "task_time": _epoch(row.get("task_time")),
+            "task_id": _result_task_oid(row),
         }
         key = name.lower()
         current = indexed.get(key)
-        if current is None:
+        if current is None or _jita_recency(incoming) > _jita_recency(current):
             indexed[key] = incoming
-        else:
-            _prefer_result(current, incoming)
     return indexed
+
+
+def _prefer_latest_tcms(existing, incoming):
+    """A later TCMS run replaces an earlier one. Equal times still prefer a pass."""
+    existing_time = existing.get("run_time") or 0
+    incoming_time = incoming.get("run_time") or 0
+    if incoming_time > existing_time:
+        existing["name"] = incoming.get("name") or existing.get("name")
+        existing["status"] = incoming.get("status")
+        existing["result"] = incoming.get("result")
+        existing["tickets"] = list(incoming.get("tickets") or [])
+        existing["triaged"] = bool(incoming.get("triaged"))
+        existing["qi"] = incoming.get("qi")
+        existing["run_time"] = incoming_time
+        _merge_components(existing, incoming)
+        return
+    if incoming_time == existing_time:
+        _prefer_result(existing, incoming)
+        return
+    if not existing.get("tickets") and incoming.get("tickets"):
+        existing["tickets"] = list(incoming["tickets"])
+    _merge_components(existing, incoming)
 
 
 def _rollup(indexed):
@@ -1641,11 +1687,13 @@ def _pack(items):
 
 
 def build_comparison(tcms_records, tag_results):
-    """Compare the TCMS set with the union of JITA tag results.
+    """Compare the latest TCMS result with the latest JITA run on the saved tags.
 
-    A pass on any tag wins over a fail. TCMS stays the release record:
-    missing JITA rows, not-run rows that JITA already finished, pass/fail
-    disagreements, and JITA rows outside the TCMS type are called out.
+    Within a tag and across tags, the newest task time wins, then the task id.
+    The difference row names only the tag that produced that run. A newer TCMS
+    run replaces an older one; equal times still prefer a pass. Missing JITA
+    rows, not-run rows that JITA already finished, pass/fail disagreements, and
+    JITA rows outside the TCMS type are called out.
     """
     tcms = {}
     for rec in tcms_records or []:
@@ -1658,7 +1706,7 @@ def build_comparison(tcms_records, tag_results):
         if current is None:
             tcms[key] = dict(rec)
         else:
-            _prefer_result(current, rec)
+            _prefer_latest_tcms(current, rec)
 
     per_tag = []
     union = {}
@@ -1675,10 +1723,8 @@ def build_comparison(tcms_records, tag_results):
         per_tag.append(counts)
         for key, record in indexed.items():
             current = union.get(key)
-            if current is None:
+            if current is None or _jita_recency(record) > _jita_recency(current):
                 union[key] = dict(record)
-            else:
-                _prefer_result(current, record)
 
     not_triggered = []
     sync_gap = []
@@ -1931,7 +1977,7 @@ def _collect_tag_results(tags):
             entry["task_count"] = len(ids)
             if ids:
                 stamped = []
-                for row in _fetch_results(ids) or []:
+                for row in _fetch_results(ids, merge=False, fetch_all=True) or []:
                     if not isinstance(row, dict):
                         continue
                     copied = dict(row)
@@ -2100,7 +2146,7 @@ def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_
             tag_results = _collect_tag_results(tags)
         except DashboardError as exc:
             return jsonify({"error": str(exc)}), 502
-        comparison = build_comparison(summary_records(rows), tag_results)
+        comparison = build_comparison(comparison_tcms_records(rows), tag_results)
         return jsonify({
             "milestone": milestone,
             "type": kind,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import api from "../api";
 import { API_BASE_URL } from "../config";
@@ -301,6 +301,8 @@ export default function ReleaseDashboard() {
   const [qi, setQi] = useState(null);
   const [qiLoading, setQiLoading] = useState(false);
   const [qiError, setQiError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const pageActive = useRef(readAppLocation().page === "release-dashboard");
 
   const selected = releases.find((item) => item.milestone === milestone) || { milestone };
 
@@ -320,7 +322,12 @@ export default function ReleaseDashboard() {
   useEffect(() => {
     const syncTab = () => {
       const location = readAppLocation();
-      if (location.page !== "release-dashboard") return;
+      const active = location.page === "release-dashboard";
+      if (active && !pageActive.current) {
+        setRefreshKey((current) => current + 1);
+      }
+      pageActive.current = active;
+      if (!active) return;
       setTab(location.tab === "feats" ? "feats" : "summary");
     };
     window.addEventListener("hashchange", syncTab);
@@ -393,7 +400,7 @@ export default function ReleaseDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [tab, milestone, releases, viewType]);
+  }, [tab, milestone, releases, viewType, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -414,7 +421,7 @@ export default function ReleaseDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [milestone]);
+  }, [milestone, refreshKey]);
 
   useEffect(() => {
     if (tab !== "summary" || !summary || tagsFor !== milestone || tags.length === 0) return undefined;
@@ -995,8 +1002,8 @@ export default function ReleaseDashboard() {
               <section className="rd-panel">
                 <h2>JITA comparison</h2>
                 <p className="rd-note">
-                  Tags for this release are added and deleted next to the release selector. Full regression, upgrade,
-                  and external storage together are the execution status compared with TCMS.
+                  Tags for this release are added and deleted next to the release selector. Differences use the latest
+                  TCMS result and the latest run on the added tags. Opening this page loads both again.
                 </p>
                 {tags.length === 0 && !tagError ? (
                   <p className="rd-status">No JITA tags yet. Add tags beside the release selector.</p>

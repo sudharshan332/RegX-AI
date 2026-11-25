@@ -813,6 +813,19 @@
   white-space: nowrap;
 }
 
+.tc-manual-run {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #fef9e7;
+  color: #7d6608;
+  border: 1px solid #f9e79f;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'Courier New', Courier, monospace;
+  white-space: nowrap;
+}
+
 /* Customize Columns picker */
 .tc-col-picker-wrapper {
   position: relative;
