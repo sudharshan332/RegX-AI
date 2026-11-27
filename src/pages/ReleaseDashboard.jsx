@@ -576,7 +576,7 @@ export default function ReleaseDashboard() {
 
   function exportExcel() {
     const rows = [[
-      "Feat", "Handed over", "Passed", "Failed", "Not run", "Handover %", "Execution %", "Pass %", "LST owner",
+      "Feat", "Handed over", "Passed", "Failed", "Not run", "Handover %", "Overall Execution", "Overall Pass %", "Feat QI", "LST owner",
     ]];
     feats.forEach((feat) => {
       const handed = (feat.tests || []).filter((test) => test.in_regression);
@@ -590,6 +590,7 @@ export default function ReleaseDashboard() {
         pctLabel(handoverPct(feat)),
         pctLabel(executionPct(feat)),
         pctLabel(executedPassPct(feat)),
+        formatQi(feat.qi),
         feat.lst_owner || "—",
       ]);
       rows.push(["Handed over", handed.length, "Not handed over", pending.length]);
@@ -1144,8 +1145,9 @@ export default function ReleaseDashboard() {
                   <th>Failed</th>
                   <th>Not run</th>
                   <th>Handover %</th>
-                  <th>Execution %</th>
-                  <th>Pass %</th>
+                  <th>Overall Execution %</th>
+                  <th>Overall Pass %</th>
+                  <th>Feat QI</th>
                 </tr>
               </thead>
               <tbody>
@@ -1154,6 +1156,9 @@ export default function ReleaseDashboard() {
                   const tests = feat.tests || [];
                   const handed = tests.filter((test) => test.in_regression);
                   const pending = tests.filter((test) => !test.in_regression);
+                  const qiNumber = feat.qi == null || feat.qi === "" ? null : Number(feat.qi);
+                  const qiPct = qiNumber == null || Number.isNaN(qiNumber) ? null : Math.round(qiNumber);
+                  const qiColor = bandColor(qiPct);
                   return (
                     <React.Fragment key={feat.name}>
                       <tr>
@@ -1188,10 +1193,15 @@ export default function ReleaseDashboard() {
                             <span className={`rd-status-box rd-${bandColor(executedPassPct(feat))}`}>{pctLabel(executedPassPct(feat))}</span>
                           </ColorTip>
                         </td>
+                        <td>
+                          <ColorTip color={qiColor} help={`TCMS summary Quality In. ${BAND_HELP[qiColor]}`} className="rd-color-end">
+                            <span className={`rd-status-box rd-${qiColor}`}>{pctLabel(qiPct)}</span>
+                          </ColorTip>
+                        </td>
                       </tr>
                       {isOpen && (
                         <tr className="rd-expand">
-                          <td colSpan={8}>
+                          <td colSpan={9}>
                             <div className="rd-feat-panel">
                               <div className="rd-feat-toolbar">
                                 <div className="rd-counts">

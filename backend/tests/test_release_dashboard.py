@@ -1,4 +1,5 @@
 """Color rules for the read-only release dashboard."""
+import json
 import os
 import sys
 import unittest
@@ -438,6 +439,71 @@ class ReleaseBranchTests(unittest.TestCase):
         test = rd.build_dashboard([row], "7.7")["feats"][0]["tests"][0]
         self.assertEqual(test["owners"], ["a@nutanix.com", "b@nutanix.com"])
         self.assertEqual(test["tickets"], ["ENG-4", "ENG-5"])
+
+    def test_feat_qi_comes_from_tcms_summary_search(self):
+        row = _row("cdp.a.Test.t1", [FEAT])
+        data = rd.build_dashboard([row], "7.7")
+        seen = {}
+
+        def fetch(milestone, feat_name):
+            seen["milestone"] = milestone
+            seen["feat"] = feat_name
+            return 90.0
+
+        rd.attach_feat_qi(data, fetch_qi=fetch)
+        feat = data["feats"][0]
+        self.assertEqual(seen["milestone"], "7.7")
+        self.assertEqual(seen["feat"], "Kronos-FEAT-1")
+        self.assertEqual(feat["qi"], 90.0)
+        self.assertEqual(feat["qi_tone"], "green")
+        self.assertEqual(feat["qi_source"], "tcms_summary")
+
+    def test_feat_qi_search_token_prefers_feat_id(self):
+        self.assertEqual(rd.feat_qi_search_token("Kronos-FEAT-1"), "FEAT-1")
+        self.assertEqual(rd.feat_qi_search_token("FEAT-14656"), "FEAT-14656")
+        self.assertEqual(rd.feat_qi_search_token("FEAT-17626/FEAT-15474"), "FEAT-17626")
+        self.assertEqual(rd.feat_qi_search_token("Alpha"), "Alpha")
+
+    def test_feat_summary_qi_filters_match_tcms_page(self):
+        captured = {}
+
+        class FakeResponse:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return {
+                    "data": [{
+                        "_id": "overall",
+                        "average_total_op_success_percentage": 72.0,
+                        "total": 8,
+                    }],
+                }
+
+        def fake_get(url, params=None, headers=None, verify=None, timeout=None):
+            captured["url"] = url
+            captured["params"] = params or {}
+            return FakeResponse()
+
+        original = rd.requests.get
+        rd.requests.get = fake_get
+        try:
+            qi = rd.fetch_feat_summary_qi("7.6.1", "FEAT-14656")
+        finally:
+            rd.requests.get = original
+
+        self.assertEqual(qi, 72.0)
+        filters = json.loads(captured["params"]["filters"])
+        clauses = filters["$and"]
+        self.assertIn({"test_case.deprecated": False}, clauses)
+        self.assertIn({"additional_data.team": "7.6.1/CDP"}, clauses)
+        regexes = [
+            c["test_case.test_sets"]["$regex"]
+            for c in clauses
+            if isinstance(c, dict) and isinstance(c.get("test_case.test_sets"), dict)
+        ]
+        self.assertTrue(any("milestones" in rx and "CDP" in rx for rx in regexes))
+        self.assertTrue(any("FEAT" in rx and "14656" in rx for rx in regexes))
 
 
 ROOT_761 = "test_sets/milestones/7.6.1/CDP"

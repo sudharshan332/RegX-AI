@@ -41,7 +41,13 @@ def parse_jita_url(url: str) -> List[str]:
     task_ids_param = qs.get("task_ids", [])
     if not task_ids_param:
         return []
-    raw = task_ids_param[0] if isinstance(task_ids_param[0], str) else ",".join(task_ids_param)
+    raw_parts = []
+    for value in task_ids_param:
+        if isinstance(value, str):
+            raw_parts.append(value)
+        else:
+            raw_parts.append(",".join(str(part) for part in value))
+    raw = ",".join(raw_parts)
     return [tid.strip() for tid in raw.split(",") if tid.strip()]
 
 

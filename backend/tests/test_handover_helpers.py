@@ -43,6 +43,12 @@ class ParseTaskIdInputsTests(unittest.TestCase):
         url = "https://jita.example/results?task_ids=%s,%s" % (a, b)
         self.assertEqual(parse_task_id_inputs(url), [a, b])
 
+    def test_repeated_task_ids_query_params(self):
+        a = "aaaaaaaaaaaaaaaaaaaa"
+        b = "bbbbbbbbbbbbbbbbbbbb"
+        url = "https://jita.example/results?task_ids=%s&task_ids=%s" % (a, b)
+        self.assertEqual(parse_jita_url(url), [a, b])
+
     def test_mixed_url_and_hex(self):
         a = "aaaaaaaaaaaaaaaaaaaa"
         b = "bbbbbbbbbbbbbbbbbbbb"

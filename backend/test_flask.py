@@ -1252,44 +1252,52 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
         f"(timeout: {timeout}s, limit: {limit}, merge={bool(merge)})"
     )
     
-    # Correct payload structure: raw_query + merge at top level
-    payload = {
-        "raw_query": {
-            "agave_task_id": {
-                "$in": [{"$oid": tid} for tid in task_ids]
-            }
-        },
-        "only": (
-            "_id,test,status,agave_task_id,jira_tickets,triaged_by,exception_summary,"
-            "test_log_url,comments"
-        ),
-        "start": 0,
-        "limit": limit,
-        "sort": "agave_task_id,status",
-        "merge": bool(merge),
-    }
-    
-    # Log payload for verification
-    #logger.info(f"[agave_test_results API] Payload: {json.dumps(payload, indent=2)}")
-    #logger.info(f"[agave_test_results API] merge parameter: {payload.get('merge')}")
     logger.info(f"[agave_test_results API] Number of task_ids in query: {len(task_ids)}")
-    
+
     try:
-        resp = session.post(
-            f"{JITA_BASE}/reports/agave_test_results",
-            json=payload,
-            timeout=timeout
-        )
-        
-        resp.raise_for_status()
-        response_data = resp.json()
-        results = response_data.get("data", [])
-        total = response_data.get("total", 0)
-        
-        # Log response info
-        logger.info(f"[agave_test_results API] Response - Total: {total}, Returned: {len(results)}, Merge enabled: {payload.get('merge')}")
+        results = []
+        start = 0
+        total = None
+        page_limit = max(int(limit or 2000), 1)
+        while True:
+            payload = {
+                "raw_query": {
+                    "agave_task_id": {
+                        "$in": [{"$oid": tid} for tid in task_ids]
+                    }
+                },
+                "only": (
+                    "_id,test,status,agave_task_id,jira_tickets,triaged_by,exception_summary,"
+                    "test_log_url,comments"
+                ),
+                "start": start,
+                "limit": page_limit,
+                "sort": "agave_task_id,status",
+                "merge": bool(merge),
+            }
+            resp = session.post(
+                f"{JITA_BASE}/reports/agave_test_results",
+                json=payload,
+                timeout=timeout
+            )
+            resp.raise_for_status()
+            response_data = resp.json()
+            batch = response_data.get("data") or []
+            if total is None:
+                total = response_data.get("total", 0) or 0
+            results.extend(batch)
+            logger.info(
+                "[agave_test_results API] page start=%s returned=%s total=%s merge=%s",
+                start, len(batch), total, payload.get("merge"),
+            )
+            if not batch or len(results) >= total or len(batch) < page_limit:
+                break
+            start += len(batch)
+            if start > 50000:
+                logger.warning("Stopping agave_test_results pagination after %s rows", len(results))
+                break
+
         if results:
-            # Log sample test names to verify merge (first 3 unique test names)
             sample_tests = []
             seen_sample = set()
             for r in results:
@@ -1298,8 +1306,8 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
                     sample_tests.append(test_name)
                     seen_sample.add(test_name)
             logger.info(f"[agave_test_results API] Sample test names (first 3 unique): {sample_tests}")
-        
-        logger.info(f"Fetched {len(results)} merged test results from {len(task_ids)} tasks")
+
+        logger.info(f"Fetched {len(results)} test results from {len(task_ids)} tasks (reported total {total})")
         return results
         
     except requests.exceptions.Timeout as e:
@@ -24623,6 +24631,15 @@ def create_lst_cr():
                 "Code review URL         : "
             ) % (reviewers_line, tickets_line, tests_line, branch)
         commit_msg = cr_subject + "\n\n" + cr_description
+
+    from gerrit_lst_cr import handover_config_lines
+    config_lines = handover_config_lines(test_names)
+    if config_lines:
+        kept = [
+            line for line in commit_msg.splitlines()
+            if not re.match(r"^\s*config\s*:", line or "", flags=re.I)
+        ]
+        commit_msg = "\n".join(kept).rstrip() + "\n" + "\n".join(config_lines)
 
     push_ref = _build_gerrit_push_ref(branch, reviewers)
     if manual_only:

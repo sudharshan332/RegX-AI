@@ -1363,6 +1363,109 @@ def fetch_summary_metrics(milestone, raw_type):
     }
 
 
+def _overall_metrics_row(body):
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        return None
+    overall = data[0]
+    for row in data:
+        if isinstance(row, dict) and row.get("_id") == "overall":
+            return row
+    return overall
+
+
+def feat_qi_search_token(feat_name):
+    """Token for Test Sets contains. Prefer ``FEAT-####`` when present."""
+    name = (feat_name or "").strip()
+    if not name:
+        return ""
+    match = _FEAT_ID_RE.search(name)
+    if match:
+        return "FEAT-%s" % match.group(1)
+    return name.split("/")[-1].strip() or name
+
+
+def fetch_feat_summary_qi(milestone, feat_name):
+    """Quality In from the TCMS summary for this milestone.
+
+    Matches the milestone page filters: Team == ``<milestone>/CDP``,
+    Test Sets contains the milestone path, Test Sets contains the CDP path,
+    and Test Sets contains the feat token.
+    """
+    text = (milestone or "").strip()
+    token = feat_qi_search_token(feat_name)
+    if not token or not _MILESTONE_RE.match(text):
+        return None
+    milestone_sets = "test_sets/milestones/%s/" % text
+    team_path = "test_sets/milestones/%s/%s/" % (text, _TEAM)
+    filters = {"$and": [
+        {"test_case.deprecated": False},
+        {"additional_data.team": "%s/%s" % (text, _TEAM)},
+        {"test_case.test_sets": {"$regex": re.escape(milestone_sets), "$options": "i"}},
+        {"test_case.test_sets": {"$regex": re.escape(team_path), "$options": "i"}},
+        {"test_case.test_sets": {"$regex": re.escape(token), "$options": "i"}},
+    ]}
+    params = {
+        "aggregation_field": "target_package_type",
+        "time_filter": "all",
+        "target_milestone": text,
+        "feat_type": "all",
+        "filters": json.dumps(filters),
+    }
+    try:
+        response = requests.get(
+            "%s/milestone_all_test_cases/aggregate/metrics" % TCMS_SUMMARY_BASE,
+            params=params,
+            headers={"Content-Type": "application/json"},
+            verify=False,
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        logger.warning("TCMS feat summary failed for %s: %s", token, exc)
+        return None
+    if response.status_code != 200:
+        logger.warning("TCMS feat summary HTTP %s for %s", response.status_code, token)
+        return None
+    try:
+        row = _overall_metrics_row(response.json())
+    except ValueError:
+        return None
+    if not row:
+        return None
+    return _metric_qi(row)
+
+
+def attach_feat_qi(dashboard, fetch_qi=None):
+    """Store each feat's TCMS summary Quality In on the feat row."""
+    if not isinstance(dashboard, dict):
+        return dashboard
+    fetch = fetch_qi or fetch_feat_summary_qi
+    milestone = dashboard.get("milestone") or ""
+    feats = dashboard.get("feats") or []
+
+    def _one(feat):
+        return fetch(milestone, feat.get("name") or "")
+
+    results = {}
+    if feats:
+        workers = min(8, len(feats))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            future_map = {pool.submit(_one, feat): feat for feat in feats}
+            for future in as_completed(future_map):
+                feat = future_map[future]
+                try:
+                    results[id(feat)] = future.result()
+                except Exception as exc:
+                    logger.warning("Feat QI lookup failed for %s: %s", feat.get("name"), exc)
+                    results[id(feat)] = None
+    for feat in feats:
+        qi = results.get(id(feat))
+        feat["qi"] = qi
+        feat["qi_tone"] = qi_tone(qi) if qi is not None else ""
+        feat["qi_source"] = "tcms_summary" if qi is not None else ""
+    return dashboard
+
+
 def component_metrics_match(milestone, raw_type):
     """Filters that match the Open TCMS components link for this type."""
     kind = view_type(raw_type)
@@ -2006,6 +2109,10 @@ def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_
             attach_lst_owners(dashboard)
         except Exception as exc:
             logger.warning("LST owner lookup failed: %s", exc)
+        try:
+            attach_feat_qi(dashboard)
+        except Exception as exc:
+            logger.warning("Feat QI lookup failed: %s", exc)
         return jsonify(dashboard)
 
     @app.route("/mcp/regression/release-dashboard/lookup", methods=["POST"])

@@ -76,28 +76,46 @@ def ensure_change_id(commit_msg: str, change_id: Optional[str] = None) -> str:
     return msg + "\n\nChange-Id: %s\n" % cid
 
 
+def component_from_test_name(name: str) -> str:
+    """Component is the package after ``cdp.`` (``pithos``, ``cassandra``).
+
+    ``robo``, ``stargate``, and ``hades`` keep the existing title case.
+    """
+    parts = [part for part in (name or "").strip().split(".") if part]
+    if not parts:
+        return "CDP"
+    if parts[0].lower() == "robo":
+        return "Robo"
+    segment = parts[1] if len(parts) > 1 and parts[0].lower() == "cdp" else parts[0]
+    titled = {"stargate": "Stargate", "hades": "Hades", "robo": "Robo"}
+    return titled.get(segment.lower(), segment)
+
+
 def infer_lst_component(test_names: Sequence[str]) -> str:
-    """Majority package heuristic for Component: in Owner header."""
+    """Majority component for a Component: header."""
     counts = {}
     for name in test_names or []:
-        n = (name or "").strip()
-        if n.startswith("robo."):
-            key = "Robo"
-        elif n.startswith("cdp.stargate."):
-            key = "Stargate"
-        elif n.startswith("cdp.hades."):
-            key = "Hades"
-        elif n.startswith("cdp."):
-            key = "CDP"
-        else:
-            key = "CDP"
+        key = component_from_test_name(name)
         counts[key] = counts.get(key, 0) + 1
     if not counts:
         return "CDP"
     return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
 
 
-_META_PREFIXES = ("# Owner:", "# Tracking ticket:", "# Supervisor type:", "#Owner:")
+def handover_config_lines(test_names: Sequence[str]) -> List[str]:
+    """Robo tests use AHV. Every other test uses Nested. Mixed selections include both."""
+    names = [(n or "").strip() for n in (test_names or []) if (n or "").strip()]
+    robo = any(n.lower().startswith("robo.") for n in names)
+    other = any(not n.lower().startswith("robo.") for n in names)
+    lines: List[str] = []
+    if robo:
+        lines.append("config: AHV")
+    if other or not names:
+        lines.append("config: Nested")
+    return lines
+
+
+_META_PREFIXES = ("# Owner:", "# Tracking ticket:", "# Supervisor type:", "# config:", "#Owner:")
 _STRUCTURAL_PREFIXES = ("summary:", "testcases:", "assignee:")
 
 
@@ -334,6 +352,8 @@ def build_handover_lst_block(
         lines.append("# " + ", ".join(owner_bits))
     if ticket_s:
         lines.append("# Tracking ticket: %s" % ticket_s)
+    for config_line in handover_config_lines(names):
+        lines.append("# %s" % config_line)
     for name in names:
         # Always comma-separate list entries; last-before-] is fixed after insert.
         lines.append((name + ",") if commas_before_bracket else name)
@@ -379,6 +399,29 @@ def append_missing_tests(
 
     already = list(dict.fromkeys(already))
 
+    def _blocks(names, commas):
+        grouped = []
+        by_component = {}
+        for name in names:
+            comp = (component or "").strip() or component_from_test_name(name)
+            bucket = by_component.get(comp)
+            if bucket is None:
+                bucket = []
+                by_component[comp] = bucket
+                grouped.append((comp, bucket))
+            bucket.append(name)
+        parts = []
+        for comp, group in grouped:
+            parts.append(build_handover_lst_block(
+                group,
+                owner=owner,
+                branch=branch,
+                tickets=tickets,
+                component=comp,
+                commas_before_bracket=commas,
+            ))
+        return "".join(parts)
+
     # Official milestone LSTs use `testcases: [ ... ]` — insert before the closing bracket
     if "testcases:" in content.lower():
         kept = content.splitlines(keepends=True)
@@ -394,28 +437,14 @@ def append_missing_tests(
                 if canonical_test_name(s) and not _endswith_comma(kept[j]):
                     kept[j] = _with_trailing_comma(kept[j])
                 break
-            add_block = build_handover_lst_block(
-                to_add,
-                owner=owner,
-                branch=branch,
-                tickets=tickets,
-                component=component,
-                commas_before_bracket=True,
-            )
+            add_block = _blocks(to_add, True)
             merged = kept[:insert_at] + add_block.splitlines(keepends=True)
             # Keep original ] and anything after (assignee, etc.)
             merged.extend(kept[insert_at:])
             merged = _ensure_no_comma_on_last_test_before_bracket(merged)
             return "".join(merged), already, to_add
 
-    add_block = build_handover_lst_block(
-        to_add,
-        owner=owner,
-        branch=branch,
-        tickets=tickets,
-        component=component,
-        commas_before_bracket=False,
-    )
+    add_block = _blocks(to_add, False)
     suffix = content
     if suffix and not suffix.endswith("\n"):
         suffix += "\n"

@@ -651,16 +651,14 @@
   border-radius: 8px;
   font-size: 13px;
   font-weight: 650;
-  color: #fff;
   line-height: 1;
 }
 
-.rd-black { background: #243447; }
-.rd-red { background: #d64545; }
-.rd-yellow { background: #f0ad4e; }
-.rd-status-box.rd-yellow { color: #1f2933; }
-.rd-green { background: #2f9e44; }
-.rd-not_run { background: #7b8794; }
+.rd-black { background: #e8edf2; color: #1f2933; }
+.rd-red { background: #fde2e1; color: #7f1d1d; }
+.rd-yellow { background: #fef3c7; color: #78350f; }
+.rd-green { background: #dcfce7; color: #14532d; }
+.rd-not_run { background: #e8edf2; color: #1f2933; }
 
 .rd-expand > td {
   background: #f4f7fb;

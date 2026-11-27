@@ -13,9 +13,11 @@ from gerrit_lst_cr import (
     append_missing_tests,
     build_handover_lst_block,
     change_web_url,
+    component_from_test_name,
     decode_file_content,
     ensure_change_id,
     extract_change_id_footer,
+    handover_config_lines,
     remove_tests,
 )
 
@@ -50,6 +52,34 @@ class TestLstMutations(unittest.TestCase):
         self.assertNotIn("remove.me", new)
         self.assertIn("keep.me", new)
 
+    def test_component_follows_testcase_package(self):
+        self.assertEqual(component_from_test_name("cdp.pithos.pkg.Test.a"), "pithos")
+        self.assertEqual(component_from_test_name("cdp.cassandra.pkg.Test.a"), "cassandra")
+        self.assertEqual(component_from_test_name("cdp.stargate.pkg.Test.a"), "Stargate")
+        self.assertEqual(component_from_test_name("robo.pkg.Test.a"), "Robo")
+
+    def test_config_is_ahv_for_robo_and_nested_otherwise(self):
+        self.assertEqual(handover_config_lines(["robo.pkg.Test.a"]), ["config: AHV"])
+        self.assertEqual(handover_config_lines(["cdp.pithos.pkg.Test.a"]), ["config: Nested"])
+        self.assertEqual(
+            handover_config_lines(["robo.pkg.Test.a", "cdp.cassandra.pkg.Test.a"]),
+            ["config: AHV", "config: Nested"],
+        )
+
+    def test_append_splits_component_headers(self):
+        content = "summary: x\ntestcases: [\n]\n"
+        new, _, to_add = append_missing_tests(
+            content,
+            ["cdp.pithos.pkg.Test.a", "cdp.cassandra.pkg.Test.b"],
+            owner="owner",
+            branch="master",
+        )
+        self.assertEqual(to_add, ["cdp.pithos.pkg.Test.a", "cdp.cassandra.pkg.Test.b"])
+        self.assertIn("Component: pithos", new)
+        self.assertIn("Component: cassandra", new)
+        self.assertIn("# config: Nested", new)
+        self.assertNotIn("# config: AHV", new)
+
     def test_append_adds_owner_header(self):
         content = "summary: x\ntestcases: [\nold.test\n]\n"
         new, already, to_add = append_missing_tests(
@@ -63,6 +93,7 @@ class TestLstMutations(unittest.TestCase):
         self.assertEqual(to_add, ["robo.pkg.Test.a"])
         self.assertIn("# Owner: swapnil.wankhede, Branch: ganges-7.6-stable, Component: Robo", new)
         self.assertIn("# Tracking ticket: ENG-123", new)
+        self.assertIn("# config: AHV", new)
         self.assertNotIn("# Supervisor type:", new)
         # previous last test gets a comma; new last before ] has none
         self.assertIn("old.test,\n", new)

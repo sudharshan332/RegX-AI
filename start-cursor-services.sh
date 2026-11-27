@@ -8,7 +8,12 @@ echo ""
 # Terminal 1: Cursor Bridge (port 5002) - Main AI chat server
 echo "Starting Cursor Bridge on port 5002..."
 cd cursor-bridge
-CURSOR_API_KEY=crsr_44ac6d4c67cb40aec7c3cc052becff81b9148910efb84ffc367fabcacda36575 npm start &
+if [ -z "$CURSOR_API_KEY" ]; then
+  echo "⚠️  CURSOR_API_KEY is not set. Export it before running this script."
+  echo "   export CURSOR_API_KEY=crsr_your_key_here"
+  exit 1
+fi
+npm start &
 BRIDGE_PID=$!
 
 sleep 3

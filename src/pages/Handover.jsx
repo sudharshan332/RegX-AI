@@ -84,8 +84,9 @@ function parseHandoverInput(text) {
         const tid = parsed.pathname.replace(/\/+$/, "").split("/").pop();
         if (tid && tid.length >= 20) addId(tid);
       }
-      const param = parsed.searchParams.get("task_ids") || "";
-      param.split(",").forEach((tid) => addId(tid));
+      parsed.searchParams.getAll("task_ids").forEach((value) => {
+        String(value || "").split(",").forEach((tid) => addId(tid));
+      });
     } catch {
       // ignore malformed URLs; leftover text is parsed as names below
     }
@@ -507,6 +508,16 @@ export default function Handover() {
     return Array.from(set);
   };
 
+  const handoverConfigLines = (names) => {
+    const list = (names || []).map((name) => String(name || "").trim()).filter(Boolean);
+    const robo = list.some((name) => name.toLowerCase().startsWith("robo."));
+    const other = list.some((name) => !name.toLowerCase().startsWith("robo."));
+    const lines = [];
+    if (robo) lines.push("config: AHV");
+    if (other || !list.length) lines.push("config: Nested");
+    return lines.join("\n");
+  };
+
   const buildDefaultCrDescription = () => {
     const reviewersLine = (handoverReviewers || "").split(",").map((r) => r.trim()).filter(Boolean).join(", ");
     const ticketsLine = (handoverTicketsExtra || "").split(",").map((t) => t.trim()).filter(Boolean).join(", ");
@@ -516,14 +527,24 @@ export default function Handover() {
       `Tickets resolved        : ${ticketsLine}\n` +
       "Tests run               : \n" +
       `Target release          : ${targetRelease}\n` +
-      `Code review URL         : `
+      "Code review URL         : \n" +
+      handoverConfigLines(getSelectedHandoverTests())
     );
   };
 
   const composeHandoverCommit = () => {
     const note = (handoverCommitMessage || "").trim();
     const subject = note || (handoverCrSubject || "Testcase Handover").trim() || "Testcase Handover";
-    const description = (handoverCrDescription || "").trim() || buildDefaultCrDescription();
+    let description = (handoverCrDescription || "").trim() || buildDefaultCrDescription();
+    const config = handoverConfigLines(getSelectedHandoverTests());
+    if (config) {
+      const withoutConfig = description
+        .split("\n")
+        .filter((line) => !/^\s*config\s*:/i.test(line))
+        .join("\n")
+        .replace(/\s+$/, "");
+      description = `${withoutConfig}\n${config}`;
+    }
     return { subject, description, commitMsg: `${subject}\n\n${description}` };
   };
 
@@ -767,9 +788,7 @@ export default function Handover() {
     }
     const note = (handoverCommitMessage || "").trim();
     setHandoverCrSubject(note || (handoverCrSubject || "").trim() || "Testcase Handover");
-    if (!(handoverCrDescription || "").trim()) {
-      setHandoverCrDescription(buildDefaultCrDescription());
-    }
+    setHandoverCrDescription(buildDefaultCrDescription());
     setHandoverCrPreviewOpen(true);
   };
 
