@@ -268,9 +268,28 @@
 .rd-qi-green { background: #d8f3dc; color: #1b4332; }
 .rd-qi-none { background: #eef1f4; color: #52606d; }
 
-.rd-components td,
-.rd-components th {
+.rd-components > thead > tr > th,
+.rd-components > tbody > tr > td {
   white-space: nowrap;
+}
+
+.rd-components > tbody > tr.rd-expand > td {
+  white-space: normal;
+  padding: 0;
+}
+
+.rd-expand-host {
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px 18px;
+  overflow-x: auto;
+}
+
+.rd-components .rd-inner-table,
+.rd-components .rd-inner-table td,
+.rd-components .rd-inner-table th {
+  white-space: normal;
 }
 
 .rd-bug-list {
@@ -836,4 +855,64 @@
 
 .rd-table a:hover {
   text-decoration: underline;
+}
+
+.rd-bug-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rd-bug-note {
+  margin: 0;
+  padding: 8px 14px 0;
+}
+
+.rd-bug-stack .rd-error,
+.rd-bug-stack > .rd-split > .rd-status {
+  margin: 8px 14px;
+}
+
+.rd-different-toggle {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+.rd-mismatch-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #1f2933;
+  cursor: pointer;
+}
+
+.rd-mismatch-box input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #1d4f91;
+  cursor: pointer;
+}
+
+.rd-nested {
+  margin: 4px 0 8px;
+}
+
+.rd-open-bugs {
+  margin-top: 12px;
+}
+
+.rd-open-bugs h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.rd-open-bugs a {
+  margin-right: 8px;
+  color: #1d4f91;
+  font-weight: 600;
+  text-decoration: none;
 }

@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../config';
 import { readRegressionScopeFromLocalStorage } from '../utils/regressionScope';
 import AiMarkdown from '../components/AiMarkdown';
 import KeyManagementPanel from '../components/KeyManagementPanel';
+import { NAI_CHAT_MODELS, normalizeNaiModel, publishNaiModel } from '../naiModels';
 import './CursorAI.css';
 
 const API_BASE = `${API_BASE_URL}/mcp/regression/cursor-ai`;
@@ -46,10 +47,6 @@ const SOURCE_LABELS = {
   nai: 'NAI',
 };
 
-const NAI_MODELS = [
-  { id: 'nemotron-3-fp4-04', label: 'NAI nemotron-3-fp4-04' },
-];
-
 const SYNCABLE_SKILLS = [
   { id: 'triage-rdm-deployment-failure', label: 'triage-rdm-deployment-failure' },
   { id: 'triage-cdp-test-failure', label: 'triage-cdp-test-failure' },
@@ -68,6 +65,9 @@ function scopeKeyOf(scope) {
 export default function CursorAI() {
   const [mode, setMode] = useState('ask');
   const [model, setModel] = useState('claude-sonnet-4-5');
+  const [naiModel, setNaiModel] = useState(
+    () => normalizeNaiModel(localStorage.getItem('regx_nai_model'))
+  );
   const [aiProvider, setAiProvider] = useState(
     () => localStorage.getItem('regx_ai_provider') || 'cursor'
   );
@@ -93,7 +93,8 @@ export default function CursorAI() {
   );
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
-  const activeModels = aiProvider === 'nai' ? NAI_MODELS : MODELS;
+  const activeModels = aiProvider === 'nai' ? NAI_CHAT_MODELS : MODELS;
+  const selectedModel = aiProvider === 'nai' ? naiModel : model;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -223,13 +224,17 @@ export default function CursorAI() {
     const handleProviderChanged = (evt) => {
       const next = evt?.detail || localStorage.getItem('regx_ai_provider') || 'cursor';
       setAiProvider(next);
-      if (next === 'nai') setModel('nemotron-3-fp4-04');
+    };
+    const handleNaiModelChanged = (evt) => {
+      setNaiModel(normalizeNaiModel(evt?.detail || localStorage.getItem('regx_nai_model')));
     };
     window.addEventListener('openCursorAiSettings', handleOpenSettings);
     window.addEventListener('regxAiProviderChanged', handleProviderChanged);
+    window.addEventListener('regxNaiModelChanged', handleNaiModelChanged);
     return () => {
       window.removeEventListener('openCursorAiSettings', handleOpenSettings);
       window.removeEventListener('regxAiProviderChanged', handleProviderChanged);
+      window.removeEventListener('regxNaiModelChanged', handleNaiModelChanged);
     };
   }, []);
 
@@ -240,15 +245,30 @@ export default function CursorAI() {
         const { data } = await api.get('/mcp/regression/user-keys');
         if (cancelled) return;
         const provider = data?.ai_provider === 'nai' ? 'nai' : 'cursor';
+        const savedModel = publishNaiModel(data?.nai_model);
         setAiProvider(provider);
+        setNaiModel(savedModel);
         localStorage.setItem('regx_ai_provider', provider);
-        if (provider === 'nai') setModel('nemotron-3-fp4-04');
       } catch (_) {
         /* keep local default */
       }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  const saveNaiModel = async (nextRaw) => {
+    const next = normalizeNaiModel(nextRaw);
+    if (!next || next === naiModel || providerSaving) return;
+    setProviderSaving(true);
+    try {
+      await api.put('/mcp/regression/user-keys', { nai_model: next });
+      setNaiModel(publishNaiModel(next));
+    } catch (err) {
+      alert(err.response?.data?.error || err.message || 'Failed to save NAI model');
+    } finally {
+      setProviderSaving(false);
+    }
+  };
 
   const switchAiProvider = async (next) => {
     if (!next || next === aiProvider || providerSaving) return;
@@ -259,10 +279,9 @@ export default function CursorAI() {
       localStorage.setItem('regx_ai_provider', next);
       window.dispatchEvent(new CustomEvent('regxAiProviderChanged', { detail: next }));
       if (next === 'nai') {
-        setModel('nemotron-3-fp4-04');
         setChatAgentId(null);
         setChatSessionId(null);
-      } else if (model === 'nemotron-3-fp4-04') {
+      } else if (!MODELS.some((item) => item.id === model)) {
         setModel('claude-sonnet-4-5');
       }
     } catch (err) {
@@ -314,7 +333,7 @@ export default function CursorAI() {
         body: JSON.stringify({
           messages: outgoing.map(m => ({ role: m.role, content: m.content })),
           mode,
-          model,
+          model: selectedModel,
           ai_provider: aiProvider,
           mcp_servers: activeServers,
           agent_id: chatAgentId || '',
@@ -350,7 +369,7 @@ export default function CursorAI() {
             content: '',
             timestamp: Date.now(),
             mode,
-            model,
+            model: selectedModel,
             tools_used: [],
             source: '',
           }]);
@@ -508,8 +527,12 @@ export default function CursorAI() {
               <label className="control-label">Model</label>
               <select
                 className="model-select"
-                value={model}
-                onChange={e => setModel(e.target.value)}
+                value={selectedModel}
+                onChange={(e) => {
+                  if (aiProvider === 'nai') saveNaiModel(e.target.value);
+                  else setModel(e.target.value);
+                }}
+                disabled={aiProvider === 'nai' && providerSaving}
               >
                 {activeModels.map(m => (
                   <option key={m.id} value={m.id}>{m.label}</option>

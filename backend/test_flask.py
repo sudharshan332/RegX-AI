@@ -20283,7 +20283,8 @@ def cursor_ai_analyze_testcase():
                 "session_id": session_id,
                 "analysis": analysis,
                 "ai_provider": "nai",
-                "model": nai_client.NAI_REASONING_DISPLAY,
+                "model": (analysis or {}).get("model")
+                or nai_client.resolve_model(None, username=username),
             })
 
         resp = requests.post(
@@ -21936,16 +21937,18 @@ def cursor_ai_chat_stream():
                 chat_messages.append({"role": role, "content": msg.get("content", "")})
 
         def nai_gen():
+            nai_model = nai_client.resolve_model(model, username=username)
             try:
                 reply = nai_client.chat_messages(
                     chat_messages,
+                    model=nai_model,
                     username=username,
                     max_tokens=4096,
                     timeout=180,
                 )
                 for chunk in nai_client.sse_chat_events(
                     reply,
-                    model=nai_client.NAI_REASONING_DISPLAY,
+                    model=nai_model,
                     agent_id=agent_id,
                     session_id=session_id or _nai_new_session_id(),
                     source="nai",
@@ -22106,9 +22109,11 @@ def cursor_ai_chat():
                 chat_messages.append({"role": role, "content": msg.get("content", "")})
 
         if provider == "nai":
+            nai_model = nai_client.resolve_model(model, username=username)
             try:
                 content = nai_client.chat_messages(
                     chat_messages,
+                    model=nai_model,
                     username=username,
                     max_tokens=4096,
                     timeout=120,
@@ -22123,7 +22128,7 @@ def cursor_ai_chat():
                 "success": True,
                 "reply": content,
                 "mode": mode,
-                "model": nai_client.NAI_REASONING_DISPLAY,
+                "model": nai_model,
                 "source": "nai",
                 "ai_provider": "nai",
                 "tools_used": [],
@@ -25913,7 +25918,9 @@ def failed_analysis_ai_skill_triage():
 
         skill_url = rdm_link if analysis_type == "skipped" else test_log_url
         user_toks = resolve_user_settings_tokens(username)
-        model = nai_client.NAI_REASONING_DISPLAY if provider == "nai" else None
+        model = (
+            nai_client.resolve_model(None, username=username) if provider == "nai" else None
+        )
         analysis = {}
 
         if provider == "nai":
@@ -25944,6 +25951,7 @@ def failed_analysis_ai_skill_triage():
                 content = nai_client.chat_text(
                     system,
                     user,
+                    model=model,
                     username=username,
                     max_tokens=3500,
                     timeout=180,
@@ -26312,7 +26320,7 @@ def failed_analysis_deep_ai():
             "error": token_status.get("nai", {}).get("error"),
             "claimed_success": token_status.get("nai", {}).get("ok"),
             "source": "user_settings",
-            "reasoning_model": nai_client.NAI_REASONING_DISPLAY,
+            "reasoning_model": nai_client.resolve_model(None, username=username),
             "embedding_model": nai_client.NAI_EMBEDDING_MODEL,
         }
         if isinstance(analysis, dict):
@@ -26348,7 +26356,7 @@ def failed_analysis_deep_ai():
             "ux_entry": "deep_ai",  # merged UX with Cursor AI column via shared session
             "ai_provider": provider,
             "model": (
-                nai_client.NAI_REASONING_DISPLAY if provider == "nai" else None
+                nai_client.resolve_model(None, username=username) if provider == "nai" else None
             ),
         }
 
@@ -26548,12 +26556,42 @@ def flux_nutest_branch():
 
 # Read-only release dashboard. Imported here so a failure cannot change earlier routes.
 from release_dashboard import register_routes as register_release_dashboard_routes
+def _release_dashboard_jira_details(ticket_ids):
+    """Jira status and bug type for release-dashboard component bugs.
+
+    Returns (details, available). A missing personal token leaves details
+    empty so QI numbers can still be returned.
+    """
+    jira_token = resolve_jira_token()
+    if not jira_token:
+        return {}, False
+    unique_ids = list(dict.fromkeys(ticket_ids))[:200]
+
+    def _one(ticket_id):
+        try:
+            jira_data = fetch_jira_ticket(
+                ticket_id, token=jira_token, fields="status,issuetype"
+            )
+            return ticket_id, _extract_jira_ticket_detail(jira_data)
+        except Exception as exc:
+            logger.warning("Component bug Jira lookup failed for %s: %s", ticket_id, exc)
+            return ticket_id, {"status": "N/A", "issue_type": "N/A", "bug_type": None}
+
+    results = {}
+    max_workers = min(10, len(unique_ids)) or 1
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for ticket_id, detail in pool.map(_one, unique_ids):
+            results[ticket_id] = detail
+    return results, True
+
+
 register_release_dashboard_routes(
     app,
     jwt_required,
     fetch_tasks=fetch_regression_tasks,
     fetch_results=fetch_test_results_batch_with_pagination,
     qi_impact=calculate_bulk_issues_qi_impact,
+    jira_details=_release_dashboard_jira_details,
 )
 
 

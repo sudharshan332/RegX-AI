@@ -32,7 +32,7 @@ ALLOWED_KEY_NAMES = (
 )
 
 # Non-secret preferences stored plaintext alongside encrypted keys.
-ALLOWED_PREFS = ("ai_provider",)
+ALLOWED_PREFS = ("ai_provider", "nai_model")
 AI_PROVIDER_VALUES = ("cursor", "nai")
 DEFAULT_AI_PROVIDER = "cursor"
 _PREFS_BLOB_KEY = "_prefs"
@@ -223,6 +223,20 @@ def normalize_ai_provider(value: Optional[str]) -> str:
     return DEFAULT_AI_PROVIDER
 
 
+def normalize_nai_model(value: Optional[str]) -> str:
+    """Return a catalog NAI chat model id, or the default."""
+    try:
+        from nai_client import DEFAULT_NAI_MODEL, NAI_CHAT_MODELS
+    except Exception:
+        raw = str(value or "").strip()
+        return raw
+    raw = str(value or "").strip()
+    for mid in NAI_CHAT_MODELS:
+        if raw == mid or raw.lower() == mid.lower():
+            return mid
+    return DEFAULT_NAI_MODEL
+
+
 def get_user_pref(username: str, pref_name: str, default: Optional[str] = None) -> Optional[str]:
     """Return a plaintext preference for the user."""
     if not username or pref_name not in ALLOWED_PREFS:
@@ -238,6 +252,8 @@ def get_user_pref(username: str, pref_name: str, default: Optional[str] = None) 
             return default
         if pref_name == "ai_provider":
             return normalize_ai_provider(val)
+        if pref_name == "nai_model":
+            return normalize_nai_model(val)
         return str(val).strip()
 
 
@@ -248,10 +264,22 @@ def get_ai_provider(username: Optional[str] = None) -> str:
     return get_user_pref(username, "ai_provider", DEFAULT_AI_PROVIDER) or DEFAULT_AI_PROVIDER
 
 
+def get_nai_model(username: Optional[str] = None) -> str:
+    """Chat model used for every NAI call for this user."""
+    from nai_client import DEFAULT_NAI_MODEL
+
+    if not username:
+        return DEFAULT_NAI_MODEL
+    return get_user_pref(username, "nai_model", DEFAULT_NAI_MODEL) or DEFAULT_NAI_MODEL
+
+
 def get_user_keys_masked(username: str) -> Dict[str, str]:
     """Return all known keys for user, values masked (empty string if unset)."""
+    from nai_client import DEFAULT_NAI_MODEL
+
     out = {k: "" for k in ALLOWED_KEY_NAMES}
     out["ai_provider"] = DEFAULT_AI_PROVIDER
+    out["nai_model"] = DEFAULT_NAI_MODEL
     if not username:
         return out
     with _LOCK:
@@ -270,13 +298,15 @@ def get_user_keys_masked(username: str) -> Dict[str, str]:
         prefs = user_blob.get(_PREFS_BLOB_KEY) or {}
         if isinstance(prefs, dict) and prefs.get("ai_provider"):
             out["ai_provider"] = normalize_ai_provider(prefs.get("ai_provider"))
+        if isinstance(prefs, dict) and prefs.get("nai_model"):
+            out["nai_model"] = normalize_nai_model(prefs.get("nai_model"))
     return out
 
 
 def upsert_user_keys(username: str, keys: Dict[str, str]) -> Dict[str, str]:
     """
     Merge plaintext keys into the store (encrypt). Skips blank / masked values.
-    Also accepts preference ``ai_provider`` (cursor|nai).
+    Also accepts preferences ``ai_provider`` (cursor|nai) and ``nai_model``.
     Returns masked view after save.
     """
     if not username:
@@ -288,6 +318,8 @@ def upsert_user_keys(username: str, keys: Dict[str, str]) -> Dict[str, str]:
         if key_name in ALLOWED_PREFS:
             if key_name == "ai_provider":
                 prefs_to_write[key_name] = normalize_ai_provider(value)
+            elif key_name == "nai_model":
+                prefs_to_write[key_name] = normalize_nai_model(value)
             elif value is not None and str(value).strip():
                 prefs_to_write[key_name] = str(value).strip()
             continue
@@ -308,7 +340,7 @@ def upsert_user_keys(username: str, keys: Dict[str, str]) -> Dict[str, str]:
         to_write[key_name] = val
     if not to_write and not prefs_to_write:
         raise ValueError(
-            "No keys to save. Paste a new token or change AI provider "
+            "No keys to save. Paste a new token or change AI provider / NAI model "
             "(masked values are not re-saved)."
         )
 

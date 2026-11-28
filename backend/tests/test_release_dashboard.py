@@ -680,14 +680,69 @@ class ReleaseSummaryTests(unittest.TestCase):
         active = {bug["ticket"]: bug for bug in curator["active_bugs"]}
         self.assertEqual(active["ENG-1"]["match"], "same")
         self.assertEqual(active["ENG-1"]["tests"], ["same_case"])
+        self.assertEqual(active["ENG-1"]["testcase_count"], 1)
+        self.assertEqual(active["ENG-1"]["mismatches"], [])
         self.assertEqual(active["ENG-9"]["match"], "different")
         self.assertEqual(active["ENG-9"]["tests"], ["diff_case"])
+        self.assertEqual(active["ENG-9"]["testcase_count"], 1)
+        self.assertEqual(active["ENG-9"]["mismatches"], [{
+            "test": "diff_case",
+            "tcms_tickets": ["ENG-2"],
+            "jita_tickets": ["ENG-9"],
+        }])
+        self.assertEqual(curator["test_names"], ["same_case", "diff_case", "missing_case"])
         self.assertNotIn("ENG-2", active)
         self.assertNotIn("ENG-3", active)
         self.assertEqual(
             [bug["ticket"] for bug in curator["top_qi"]],
             ["ENG-3", "ENG-9", "ENG-1"],
         )
+
+    def test_component_bug_details_sorts_by_overall_qi(self):
+        seen = {}
+
+        def qi(grouped, test_data, tag=None):
+            seen["tag"] = tag
+            seen["names"] = [row["test"]["name"] for row in test_data]
+            return {"bulk_issues_with_qi": {
+                "ENG-1": {"average_qi": 90, "qi_impact": -10, "overall_qi_impact": -1},
+                "ENG-9": {"average_qi": 10, "qi_impact": -90, "overall_qi_impact": -9},
+            }}
+
+        def jira(ids):
+            self.assertEqual(ids, ["ENG-1", "ENG-9"])
+            return {
+                "ENG-1": {"status": "Open", "bug_type": "Product Bug", "issue_type": "Bug"},
+                "ENG-9": {"status": "In Progress", "bug_type": "Test Bug", "issue_type": "Test Bug"},
+            }, True
+
+        payload = rd.component_bug_details(
+            [{"ticket": "ENG-1", "tests": ["a"]}, {"ticket": "ENG-9", "tests": ["b", "c"]}],
+            ["a", "b", "c", "d"],
+            qi,
+            "7.7",
+            jira_details=jira,
+        )
+        self.assertEqual([bug["ticket"] for bug in payload["bugs"]], ["ENG-9", "ENG-1"])
+        self.assertEqual(payload["bugs"][0]["bug_type"], "Test Bug")
+        self.assertEqual(payload["bugs"][0]["status"], "In Progress")
+        self.assertEqual(payload["bugs"][0]["testcase_count"], 2)
+        self.assertEqual(payload["bugs"][0]["overall_qi_impact"], -9)
+        self.assertTrue(payload["jira_available"])
+        self.assertEqual(seen["tag"], "7.7")
+        self.assertEqual(seen["names"], ["a", "b", "c", "d"])
+
+        quiet = rd.component_bug_details(
+            [{"ticket": "ENG-1", "tests": ["a"]}],
+            ["a"],
+            qi,
+            "7.7",
+            jira_details=lambda ids: ({}, False),
+        )
+        self.assertIsNone(quiet["bugs"][0]["status"])
+        self.assertIsNone(quiet["bugs"][0]["bug_type"])
+        self.assertEqual(quiet["bugs"][0]["overall_qi_impact"], -1)
+        self.assertFalse(quiet["jira_available"])
 
     def test_comparison_uses_the_latest_run(self):
         tcms = [

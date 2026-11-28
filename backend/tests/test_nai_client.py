@@ -6,10 +6,26 @@ import nai_client
 
 
 class TestNaiClient(unittest.TestCase):
-    def test_resolve_model_aliases(self):
-        self.assertEqual(nai_client.resolve_model("nemotron-3-fp4-04"), "nemotron3-fp4-uni")
-        self.assertEqual(nai_client.resolve_model("hack-reason"), "nemotron3-fp4-uni")
-        self.assertEqual(nai_client.resolve_model(None), "nemotron3-fp4-uni")
+    def test_resolve_model_catalog_and_legacy_fallback(self):
+        spark = "Nutanix Enterprise AI/muse-spark-816b"
+        beam = "Nutanix Enterprise AI/ntnx-beam"
+        self.assertEqual(nai_client.resolve_model(beam), beam)
+        self.assertEqual(nai_client.resolve_model(beam.upper()), beam)
+        self.assertEqual(nai_client.resolve_model(None), spark)
+        self.assertEqual(nai_client.resolve_model("hack-reason"), spark)
+        self.assertEqual(nai_client.resolve_model("nemotron-3-fp4-04"), spark)
+        self.assertEqual(nai_client.resolve_model("claude-sonnet-4-5"), spark)
+
+    @patch("user_keys.get_nai_model", return_value="Nutanix Enterprise AI/ntnx-muse-spark")
+    def test_resolve_model_uses_saved_preference(self, _mock_get):
+        self.assertEqual(
+            nai_client.resolve_model("hack-reason", username="dave"),
+            "Nutanix Enterprise AI/ntnx-muse-spark",
+        )
+        self.assertEqual(
+            nai_client.resolve_model("Nutanix Enterprise AI/ntnx-beam", username="dave"),
+            "Nutanix Enterprise AI/ntnx-beam",
+        )
 
     def test_sanitize_api_key_strips_bearer_and_quotes(self):
         self.assertEqual(

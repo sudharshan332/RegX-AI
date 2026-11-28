@@ -8,7 +8,7 @@ Endpoints (override via env):
   Chat:       NAI_CHAT_BASE  (gateway chat/completions)
   Embeddings: NAI_EMBED_BASE (/embeddings)
 Models:
-  Reasoning:  NAI_REASONING_MODEL  (API id: nemotron3-fp4-uni)
+  Chat:       per-user ``nai_model`` (Enterprise AI catalog ids)
   Embedding:  NAI_EMBEDDING_MODEL  (eng-embed-01)
 """
 
@@ -25,10 +25,22 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 logger = logging.getLogger(__name__)
 
-# Display name shown in UI vs API model id used in requests.
+# Legacy display / API ids. New chats use NAI_CHAT_MODELS via the user preference.
 NAI_REASONING_DISPLAY = "nemotron-3-fp4-04"
 NAI_REASONING_MODEL = os.getenv("NAI_REASONING_MODEL", "nemotron3-fp4-uni")
 NAI_EMBEDDING_MODEL = os.getenv("NAI_EMBEDDING_MODEL", "eng-embed-01")
+
+# Gateway model ids for chat/completions (User Settings → NAI model).
+NAI_CHAT_MODELS = (
+    "Nutanix Enterprise AI/beam-1-501b",
+    "Nutanix Enterprise AI/muse-spark-816b",
+    "Nutanix Enterprise AI/ntnx-beam",
+    "Nutanix Enterprise AI/ntnx-laguna-s-2-1",
+    "Nutanix Enterprise AI/ntnx-muse-glimmer",
+    "Nutanix Enterprise AI/ntnx-muse-spark",
+    "Nutanix Enterprise AI/ntnx-nemotron3-super",
+)
+DEFAULT_NAI_MODEL = "Nutanix Enterprise AI/muse-spark-816b"
 
 NAI_CHAT_BASE = os.getenv(
     "NAI_CHAT_BASE",
@@ -102,19 +114,19 @@ def looks_like_key_name(value: Optional[str]) -> bool:
         return True
     return False
 
-# Map UI / legacy model ids onto the NAI reasoning model.
-_MODEL_ALIASES = {
-    NAI_REASONING_DISPLAY: NAI_REASONING_MODEL,
-    "nemotron-3-fp4-04": NAI_REASONING_MODEL,
-    "nemotron-3-fp4-05": NAI_REASONING_MODEL,
-    "nemotron3-fp4-uni": NAI_REASONING_MODEL,
-    "hack-reason": NAI_REASONING_MODEL,
-    "claude-sonnet-4-5": NAI_REASONING_MODEL,
-    "claude-haiku-4-5": NAI_REASONING_MODEL,
-    "claude-sonnet-4-6": NAI_REASONING_MODEL,
-    "claude-sonnet-4.6": NAI_REASONING_MODEL,
-    "claude-sonnet-4.6-high": NAI_REASONING_MODEL,
-    "auto-smart": NAI_REASONING_MODEL,
+# Cursor-page and older NAI ids. These never override the saved chat model.
+_LEGACY_MODEL_IDS = {
+    NAI_REASONING_DISPLAY,
+    "nemotron-3-fp4-04",
+    "nemotron-3-fp4-05",
+    "nemotron3-fp4-uni",
+    "hack-reason",
+    "claude-sonnet-4-5",
+    "claude-haiku-4-5",
+    "claude-sonnet-4-6",
+    "claude-sonnet-4.6",
+    "claude-sonnet-4.6-high",
+    "auto-smart",
 }
 
 
@@ -127,11 +139,42 @@ class NaiError(Exception):
         self.body = body or ""
 
 
-def resolve_model(model: Optional[str] = None) -> str:
+def _catalog_model(model: Optional[str]) -> str:
     raw = (model or "").strip()
     if not raw:
-        return NAI_REASONING_MODEL
-    return _MODEL_ALIASES.get(raw, _MODEL_ALIASES.get(raw.lower(), raw))
+        return ""
+    for mid in NAI_CHAT_MODELS:
+        if raw == mid or raw.lower() == mid.lower():
+            return mid
+    return ""
+
+
+def _saved_nai_model(username: Optional[str] = None) -> str:
+    """User Settings chat model, or the catalog default."""
+    try:
+        from user_keys import get_nai_model
+
+        return get_nai_model(username) or DEFAULT_NAI_MODEL
+    except Exception:
+        return DEFAULT_NAI_MODEL
+
+
+def resolve_model(model: Optional[str] = None, username: Optional[str] = None) -> str:
+    """Catalog id if ``model`` is one; otherwise the user's saved NAI model.
+
+    Empty, unknown, and legacy Cursor / nemotron ids (``_LEGACY_MODEL_IDS``)
+    fall back to the saved model so a page-local Claude selection cannot
+    override NAI chat.
+    """
+    catalog = _catalog_model(model)
+    if catalog:
+        return catalog
+    raw = (model or "").strip()
+    if raw and raw not in _LEGACY_MODEL_IDS and raw.lower() not in {
+        item.lower() for item in _LEGACY_MODEL_IDS
+    }:
+        logger.debug("NAI model %r is not in the catalog; using the saved model", raw)
+    return _saved_nai_model(username)
 
 
 def env_api_key() -> str:
@@ -479,7 +522,7 @@ def chat_completions(
     # Match Enterprise AI gateway samples: model + messages are required.
     # Keep optional fields minimal — some gateway key types reject extras.
     payload: Dict[str, Any] = {
-        "model": resolve_model(model),
+        "model": resolve_model(model, username=username),
         "messages": list(messages),
     }
     if max_tokens is not None:
@@ -658,7 +701,7 @@ def _validate_chat_key(api_key: str) -> Dict[str, Any]:
             "valid": True,
             "message": (
                 f"Reasoning OK against {used_base} "
-                f"(requested {NAI_REASONING_MODEL}, "
+                f"(requested {resolve_model(None)}, "
                 f"auth={_WORKING_CHAT.get('auth') or 'bearer'})"
             ),
             "sample": (text or "")[:80],
@@ -872,10 +915,11 @@ def analyze_testcase_with_nai(
         f"steps.log (truncated):\n{(steps_log or '')[:4000]}",
         f"nutest log (truncated):\n{(nutest_test_log or '')[:4000]}",
     ]
+    resolved = resolve_model(model, username=username)
     content = chat_text(
         system,
         "\n\n".join(user_parts),
-        model=model,
+        model=resolved,
         api_key=api_key,
         username=username,
         max_tokens=3500,
@@ -903,7 +947,7 @@ def analyze_testcase_with_nai(
         "jira_duplicates": parsed.get("jira_duplicates") or [],
         "triage_report": str(parsed.get("triage_report") or content[:6000] or "").strip(),
         "provider": "nai",
-        "model": resolve_model(model),
+        "model": resolved,
     }
     if not isinstance(analysis["related_components"], list):
         analysis["related_components"] = [str(analysis["related_components"])]
@@ -935,10 +979,11 @@ def follow_up_with_nai(
         f"Recovery context:\n{json.dumps(ctx, indent=2)[:2000]}\n\n"
         f"User question:\n{(question or '').strip()}"
     )
+    resolved = resolve_model(model, username=username)
     content = chat_text(
         system,
         user,
-        model=model,
+        model=resolved,
         api_key=api_key,
         username=username,
         max_tokens=2500,
@@ -960,7 +1005,7 @@ def follow_up_with_nai(
             parsed.get("triage_report") or prior.get("triage_report") or ""
         ).strip(),
         "provider": "nai",
-        "model": resolve_model(model),
+        "model": resolved,
     }
 
 
@@ -982,7 +1027,7 @@ def sse_chat_events(
     done = {
         "type": "done",
         "reply": text,
-        "model": model or NAI_REASONING_DISPLAY,
+        "model": model or DEFAULT_NAI_MODEL,
         "agent_id": agent_id or "",
         "session_id": session_id or "",
         "source": source,

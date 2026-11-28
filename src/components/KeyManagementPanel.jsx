@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api';
+import { DEFAULT_NAI_MODEL, NAI_CHAT_MODELS, normalizeNaiModel, publishNaiModel } from '../naiModels';
 import './KeyManagementPanel.css';
 
 const EMPTY_KEYS = {
@@ -7,6 +8,7 @@ const EMPTY_KEYS = {
   nai_api_key: '',
   nai_embed_api_key: '',
   ai_provider: 'cursor',
+  nai_model: DEFAULT_NAI_MODEL,
   atlassian_jira_token: '',
   atlassian_confluence_token: '',
   gerrit_http_password: '',
@@ -39,11 +41,24 @@ export default function KeyManagementPanel({ onClose }) {
     loadKeys();
   }, []);
 
+  useEffect(() => {
+    const onModel = (evt) => {
+      const next = normalizeNaiModel(evt?.detail);
+      setKeys((prev) => (normalizeNaiModel(prev.nai_model) === next ? prev : { ...prev, nai_model: next }));
+      setOriginalKeys((prev) => (
+        normalizeNaiModel(prev.nai_model) === next ? prev : { ...prev, nai_model: next }
+      ));
+    };
+    window.addEventListener('regxNaiModelChanged', onModel);
+    return () => window.removeEventListener('regxNaiModelChanged', onModel);
+  }, []);
+
   const loadKeys = async () => {
     try {
       const response = await api.get('/mcp/regression/user-keys');
       const loadedKeys = { ...EMPTY_KEYS, ...(response.data || {}) };
       if (!loadedKeys.ai_provider) loadedKeys.ai_provider = 'cursor';
+      loadedKeys.nai_model = normalizeNaiModel(loadedKeys.nai_model);
       setKeys(loadedKeys);
       setOriginalKeys(loadedKeys);
       try {
@@ -51,6 +66,7 @@ export default function KeyManagementPanel({ onClose }) {
         window.dispatchEvent(
           new CustomEvent('regxAiProviderChanged', { detail: loadedKeys.ai_provider })
         );
+        publishNaiModel(loadedKeys.nai_model);
       } catch (_) {
         /* ignore */
       }
@@ -73,13 +89,20 @@ export default function KeyManagementPanel({ onClose }) {
           }
           return;
         }
+        if (key === 'nai_model') {
+          const next = normalizeNaiModel(keys.nai_model);
+          if (next !== normalizeNaiModel(originalKeys.nai_model)) {
+            keysToSave.nai_model = next;
+          }
+          return;
+        }
         const value = (keys[key] || '').trim();
         if (value && !value.includes('****')) {
           keysToSave[key] = value;
         }
       });
       if (Object.keys(keysToSave).length === 0) {
-        setError('No new keys to save. Enter a new value or change AI provider, then click Save.');
+        setError('No new keys to save. Enter a new value or change AI provider or NAI model, then click Save.');
         return;
       }
       await api.put('/mcp/regression/user-keys', keysToSave);
@@ -104,7 +127,7 @@ export default function KeyManagementPanel({ onClose }) {
       // Send only fresh (non-masked) values; backend loads saved tokens itself.
       const keysToValidate = { ai_provider: keys.ai_provider || 'cursor' };
       Object.keys(keys).forEach((key) => {
-        if (key === 'ai_provider') return;
+        if (key === 'ai_provider' || key === 'nai_model') return;
         const value = keys[key];
         if (value && !value.includes('****')) {
           keysToValidate[key] = value;
@@ -138,8 +161,11 @@ export default function KeyManagementPanel({ onClose }) {
     if ((keys.ai_provider || 'cursor') !== (originalKeys.ai_provider || 'cursor')) {
       return true;
     }
+    if (normalizeNaiModel(keys.nai_model) !== normalizeNaiModel(originalKeys.nai_model)) {
+      return true;
+    }
     return Object.keys(keys).some((key) => {
-      if (key === 'ai_provider') return false;
+      if (key === 'ai_provider' || key === 'nai_model') return false;
       const value = (keys[key] || '').trim();
       const original = (originalKeys[key] || '').trim();
       return value && value !== original && !value.includes('****');
@@ -180,9 +206,27 @@ export default function KeyManagementPanel({ onClose }) {
         </div>
         <p className="help-text">
           Applies across Cursor AI chat, Deep AI analysis, First Level synthesis, and RAG.
-          NAI uses reasoning model <code>nemotron-3-fp4-04</code> and embedding{' '}
-          <code>eng-embed-01</code>.
+          Embeddings stay on <code>eng-embed-01</code>.
         </p>
+        {(keys.ai_provider || 'cursor') === 'nai' && (
+          <div className="nai-model-field">
+            <label htmlFor="nai-model">NAI model</label>
+            <select
+              id="nai-model"
+              className="nai-model-select"
+              value={normalizeNaiModel(keys.nai_model)}
+              onChange={(e) => handleChange('nai_model', e.target.value)}
+              disabled={saving || validating}
+            >
+              {NAI_CHAT_MODELS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+            <p className="help-text">
+              Used for every NAI chat, Deep AI analysis, follow-up, and skill triage call.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="key-section">
@@ -235,8 +279,8 @@ export default function KeyManagementPanel({ onClose }) {
         </div>
         <p className="help-text">
           Required for NAI AI ops. Use the corp chat Access Key that works with{' '}
-          <code>curl https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1/chat/completions</code>{' '}
-          (model <code>nemotron3-fp4-uni</code>). Paste only the token — not{' '}
+          <code>curl https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1/chat/completions</code>.
+          Chat calls use the NAI model saved on this page. Paste only the token — not{' '}
           <code>Bearer ...</code>, not a Key Name, and not the beta embeddings key.
         </p>
       </div>

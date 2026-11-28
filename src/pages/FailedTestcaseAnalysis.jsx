@@ -5620,7 +5620,7 @@ export default function FailedTestcaseAnalysis() {
                   className={`ai-provider-chip ${aiProvider === 'nai' ? 'active' : ''}`}
                   disabled={aiProviderSaving}
                   onClick={() => switchAiProvider('nai')}
-                  title="Use NAI (nemotron-3-fp4-04) for Deep AI / batch analysis"
+                  title="Use the NAI model from User Settings for Deep AI / batch analysis"
                 >
                   NAI
                 </button>
