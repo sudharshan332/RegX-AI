@@ -197,11 +197,31 @@ from cursor_ai_rag import (
 )
 
 # ======================================================
-# Load environment variables from a .env file (GLEAN_TOKEN, etc.).
+# Load environment variables from a .env file (GLEAN_TOKEN, NAI keys, etc.).
 # Jira auth prefers User Settings → Atlassian Jira Personal Token (see user_keys).
+# NAI keys: NAI_Reasoning_API_KEY and NAI_Embedding_API_KEY in the repo .env.
 # Looks in the project root and the backend/ directory. Existing real env vars
-# always win. No-op if python-dotenv isn't installed.
+# always win.
 # ======================================================
+def _load_dotenv_file(path):
+    """Set unset variables from a .env file. Does not override the process env."""
+    if not path or not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            name = name.strip()
+            if not name or name in os.environ:
+                continue
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            os.environ[name] = value
+
+
 try:
     from dotenv import load_dotenv
 
@@ -209,7 +229,9 @@ try:
     load_dotenv(os.path.join(os.path.dirname(_here), ".env"))  # <repo>/.env
     load_dotenv(os.path.join(_here, ".env"))                    # <repo>/backend/.env
 except ImportError:
-    pass
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _load_dotenv_file(os.path.join(os.path.dirname(_here), ".env"))
+    _load_dotenv_file(os.path.join(_here, ".env"))
 
 # ======================================================
 # In-memory credential cache (stores LDAP passwords for Jita calls)
@@ -19628,7 +19650,12 @@ def validate_user_api_keys():
             "message": "Not provided — optional if Reasoning key also covers embeddings",
         }
     else:
-        nai_check = nai_client.validate_api_key(nai_key, embed_api_key=nai_embed_key or None)
+        nai_check = nai_client.validate_api_key(
+            nai_key,
+            embed_api_key=nai_embed_key or None,
+            model=body.get("nai_model"),
+            username=username,
+        )
         results["nai_api_key"] = nai_check.get("chat") or {
             "valid": nai_check.get("valid"),
             "message": nai_check.get("message"),
@@ -25807,6 +25834,131 @@ def _load_synced_skill_text(skill_id):
     return "\n".join(chunks), skill_dir
 
 
+def _load_cdp_skill_for_nai(skill_dir=None):
+    """Full local triage-cdp-test-failure text for NAI (no 16 KB prefix cut)."""
+    if not skill_dir:
+        skill_dir = os.path.join(_local_skills_root(), "triage-cdp-test-failure")
+    skill_md = os.path.join(skill_dir, "SKILL.md")
+    if not os.path.isfile(skill_md):
+        return None, skill_dir
+    chunks = []
+    with open(skill_md, "r", encoding="utf-8", errors="replace") as handle:
+        body = handle.read()
+    if not body.strip():
+        return None, skill_dir
+    chunks.append(body)
+    extra_name = "archived-logs-reference.md"
+    extra_path = os.path.join(skill_dir, extra_name)
+    if os.path.isfile(extra_path):
+        with open(extra_path, "r", encoding="utf-8", errors="replace") as handle:
+            chunks.append("\n\n# %s\n%s" % (extra_name, handle.read()))
+    return "\n".join(chunks), skill_dir
+
+
+def _build_nai_ai_skill_prompt(
+    analysis_type,
+    skill_used,
+    skill_text,
+    skill_dir,
+    testcase_name,
+    failure_stage,
+    skill_url,
+    exception_summary,
+    exception,
+    rdm_message,
+    tg_ticket,
+    jira_tickets,
+    steps_log,
+    nutest_test_log,
+):
+    """NAI user prompt. Failed tests follow the full local CDP skill; skipped tests stay on the short RDM prompt."""
+    if analysis_type == "failed" and skill_used == "triage-cdp-test-failure":
+        jira_line = ""
+        if jira_tickets:
+            jira_line = "- **Linked Jira:** %s\n" % ", ".join(str(t) for t in jira_tickets)
+        tg_line = (
+            "- **Triage Genie suggested ticket:** %s\n" % tg_ticket
+            if tg_ticket
+            else "- **Triage Genie suggested ticket:** none\n"
+        )
+        steps_block = ""
+        if steps_log:
+            steps_block = "steps.log snippet:\n```\n%s\n```\n" % (steps_log or "")[:3000]
+        nutest_block = ""
+        if nutest_test_log:
+            nutest_block = "nutest_test.log snippet:\n```\n%s\n```\n" % (nutest_test_log or "")[:3000]
+        return "\n".join([
+            "## Your Task",
+            "",
+            "You are triaging a failed nutest testcase. You MUST follow the",
+            "**triage-cdp-test-failure** skill.",
+            "",
+            "### Local synced skill (authoritative)",
+            "",
+            "Skill directory: `%s`" % (skill_dir or "RegX .cursor/skills/triage-cdp-test-failure"),
+            "",
+            "Follow this text from User Settings → Skill Sync. Do not re-read SKILL.md from Sourcegraph.",
+            "You have no MCP tools (no Sourcegraph, no Glean). Triage only from this skill text",
+            "and the log excerpts and known tickets below. Do not invent log lines, paths, or ticket keys.",
+            "Do not claim that Sourcegraph or Glean calls were made.",
+            "",
+            skill_text or "",
+            "",
+            "### Execute the skill",
+            "",
+            "The triage mode is **Archived Logs Mode**. The log directory URL is:",
+            "",
+            "```",
+            skill_url or "NO LOG URL PROVIDED",
+            "```",
+            "",
+            "**Testcase context (for reference — the skill workflow will guide you):**",
+            "- **Testcase:** %s" % (testcase_name or ""),
+            "- **Failure Stage:** %s" % (failure_stage or "Unknown"),
+            jira_line.rstrip(),
+            tg_line.rstrip(),
+            "- **Existing tickets from error-message search:** none pre-fetched. Do not search Glean.",
+            "- **Exception Summary:** %s" % (exception_summary or "N/A"),
+            "",
+            "Exception / Traceback:",
+            "```",
+            (exception or "N/A")[:5000],
+            "```",
+            "",
+            steps_block,
+            nutest_block,
+            "Known Jira tickets already linked to this test.",
+            "Put matching keys in jira_duplicates. Do not invent ticket keys: %s" % json.dumps(jira_tickets or []),
+            "",
+            "### Return structured results",
+            "",
+            "After following the skill, respond with one JSON object only using these keys:",
+            "root_cause, classification, failing_code, suggested_fix, confidence,",
+            "related_components, jira_duplicates, tg_ticket_validation, triage_report.",
+            "classification is one of: Test Issue | Product Issue | Infra Issue | Flaky / Timing.",
+            "confidence is one of: High | Medium | Low.",
+            "tg_ticket_validation is an object with ticket, verdict (Correct | Incorrect | Partial | Missing), and reason.",
+        ])
+
+    return "\n\n".join([
+        "Skill id: %s" % skill_used,
+        "Skill text:\n%s" % (skill_text or "")[:20000],
+        "Analysis type: %s" % analysis_type,
+        "Testcase: %s" % testcase_name,
+        "Failure stage: %s" % (failure_stage or "unknown"),
+        "Log or RDM URL: %s" % (skill_url or ""),
+        "Exception summary: %s" % (exception_summary or rdm_message or "")[:1500],
+        "Exception:\n%s" % (exception or rdm_message or "")[:2500],
+        "RDM message:\n%s" % (rdm_message or "")[:2000],
+        "Triage Genie ticket: %s" % (tg_ticket or ""),
+        "Known Jira tickets already linked to this test. "
+        "Put matching keys in jira_duplicates. Do not invent ticket keys: %s"
+        % json.dumps(jira_tickets or [])[:1500],
+        "steps.log:\n%s" % (steps_log or "")[:4000],
+        "nutest log:\n%s" % (nutest_test_log or "")[:4000],
+    ])
+
+
 def _skill_triage_record(analysis, skill_used, skill_dir, provider, model, error=None, session_id="", known_tickets=None):
     analysis = analysis if isinstance(analysis, dict) else {}
     tickets = []
@@ -25924,29 +26076,42 @@ def failed_analysis_ai_skill_triage():
         analysis = {}
 
         if provider == "nai":
+            if analysis_type == "failed":
+                full_text, full_dir = _load_cdp_skill_for_nai(skill_dir)
+                if not full_text:
+                    return jsonify({
+                        "success": False,
+                        "error": (
+                            "Skill %s is not synced. Open User Settings → Skill Sync and sync it into RegX."
+                            % skill_used
+                        ),
+                        "skill_used": skill_used,
+                    }), 400
+                skill_text = full_text
+                skill_dir = full_dir
             system = (
                 "You are triaging a Nutanix test failure by following the supplied skill. "
                 "Apply the skill's evidence rules. Do not invent log lines, tickets, or paths. "
                 "Respond with one JSON object only using keys: root_cause, classification, "
-                "confidence, suggested_fix, triage_report, jira_duplicates, skill_used."
+                "failing_code, suggested_fix, confidence, related_components, jira_duplicates, "
+                "tg_ticket_validation, triage_report, skill_used."
             )
-            user = "\n\n".join([
-                "Skill id: %s" % skill_used,
-                "Skill text:\n%s" % skill_text[:20000],
-                "Analysis type: %s" % analysis_type,
-                "Testcase: %s" % testcase_name,
-                "Failure stage: %s" % (failure_stage or "unknown"),
-                "Log or RDM URL: %s" % (skill_url or ""),
-                "Exception summary: %s" % (exception_summary or rdm_message or "")[:1500],
-                "Exception:\n%s" % (exception or rdm_message or "")[:2500],
-                "RDM message:\n%s" % (rdm_message or "")[:2000],
-                "Triage Genie ticket: %s" % (tg_ticket or ""),
-                "Known Jira tickets already linked to this test. "
-                "Put matching keys in jira_duplicates. Do not invent ticket keys: %s"
-                % json.dumps(jira_tickets)[:1500],
-                "steps.log:\n%s" % (steps_log or "")[:4000],
-                "nutest log:\n%s" % (nutest_test_log or "")[:4000],
-            ])
+            user = _build_nai_ai_skill_prompt(
+                analysis_type,
+                skill_used,
+                skill_text,
+                skill_dir,
+                testcase_name,
+                failure_stage,
+                skill_url,
+                exception_summary,
+                exception,
+                rdm_message,
+                tg_ticket,
+                jira_tickets,
+                steps_log,
+                nutest_test_log,
+            )
             try:
                 content = nai_client.chat_text(
                     system,
@@ -25965,13 +26130,26 @@ def failed_analysis_ai_skill_triage():
                     "require_key_setup": nai_err.status in (401, 403),
                 }), 502 if nai_err.status not in (401, 403) else 403
             parsed = nai_client.parse_json_object(content)
+            failing_code = parsed.get("failing_code")
+            if isinstance(failing_code, (dict, list)):
+                failing_code = json.dumps(failing_code)
+            related = parsed.get("related_components")
+            if not isinstance(related, list):
+                related = [str(related)] if related else []
+            tg_validation = parsed.get("tg_ticket_validation")
+            if not isinstance(tg_validation, dict):
+                tg_validation = {}
             analysis = {
                 "root_cause": str(parsed.get("root_cause") or content[:2000] or "").strip(),
                 "classification": str(parsed.get("classification") or "Unknown").strip(),
                 "confidence": str(parsed.get("confidence") or "").strip(),
                 "suggested_fix": str(parsed.get("suggested_fix") or "").strip(),
+                "failing_code": str(failing_code or "").strip(),
+                "related_components": related,
+                "tg_ticket_validation": tg_validation,
                 "triage_report": str(parsed.get("triage_report") or content[:6000] or "").strip(),
                 "jira_duplicates": parsed.get("jira_duplicates") if isinstance(parsed.get("jira_duplicates"), list) else [],
+                "skill_used": skill_used,
             }
         else:
             cursor_api_key = user_toks.get("cursor_api_key")

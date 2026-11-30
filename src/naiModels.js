@@ -1,6 +1,7 @@
-export const DEFAULT_NAI_MODEL = 'Nutanix Enterprise AI/muse-spark-816b';
+export const DEFAULT_NAI_MODEL = 'nemotron3-fp4-uni';
 
 export const NAI_CHAT_MODELS = [
+  { id: 'nemotron3-fp4-uni', label: 'nemotron3-fp4-uni' },
   { id: 'Nutanix Enterprise AI/beam-1-501b', label: 'Nutanix Enterprise AI/beam-1-501b' },
   { id: 'Nutanix Enterprise AI/muse-spark-816b', label: 'Nutanix Enterprise AI/muse-spark-816b' },
   { id: 'Nutanix Enterprise AI/ntnx-beam', label: 'Nutanix Enterprise AI/ntnx-beam' },

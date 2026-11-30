@@ -278,10 +278,10 @@ export default function KeyManagementPanel({ onClose }) {
           </button>
         </div>
         <p className="help-text">
-          Required for NAI AI ops. Use the corp chat Access Key that works with{' '}
-          <code>curl https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1/chat/completions</code>.
-          Chat calls use the NAI model saved on this page. Paste only the token — not{' '}
-          <code>Bearer ...</code>, not a Key Name, and not the beta embeddings key.
+          Required for NAI AI ops. Paste the API Client Key assigned in Nutanix Enterprise AI
+          to the chat unified endpoint <code>nemotron3-fp4-uni</code>. The gateway rejects a key that
+          is only assigned to embeddings with &quot;multi-endpoint types&quot;. Paste the
+          token only — not <code>Bearer ...</code> and not a Key Name.
         </p>
       </div>
 

@@ -106,7 +106,7 @@ class TestUserKeys(unittest.TestCase):
         self.assertEqual(get_ai_provider("dave"), "cursor")
 
     def test_nai_model_pref_roundtrip_and_unknown(self):
-        default = "Nutanix Enterprise AI/muse-spark-816b"
+        default = "nemotron3-fp4-uni"
         beam = "Nutanix Enterprise AI/ntnx-beam"
         self.assertEqual(get_nai_model("maya"), default)
         masked = upsert_user_keys("maya", {"nai_model": beam})
