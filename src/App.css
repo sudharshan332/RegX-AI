@@ -15,9 +15,10 @@
 
 /* Sidebar Navigation */
 .sidebar {
-  width: 276px;
-  flex: 0 0 276px;
-  max-width: 276px;
+  --sidebar-open-width: 276px;
+  width: var(--sidebar-open-width);
+  flex: 0 0 var(--sidebar-open-width);
+  max-width: var(--sidebar-open-width);
   background: linear-gradient(180deg, #24374b 0%, #2c445b 55%, #36516b 100%);
   color: #eef3f8;
   display: flex;
@@ -30,17 +31,35 @@
   max-height: 100vh;
   overflow-x: hidden;
   overflow-y: auto;
-  transition: transform 0.3s ease, width 0.3s ease, flex-basis 0.3s ease, max-width 0.3s ease;
   z-index: 20;
 }
 
 .sidebar.collapsed {
-  transform: translateX(-100%);
-  width: 0;
-  flex-basis: 0;
-  max-width: 0;
+  /* Clip to the icon. The list below still lays out at the open width, so row heights and icon positions stay put. */
+  --sidebar-rail-width: 87px;
+  width: var(--sidebar-rail-width);
+  flex: 0 0 var(--sidebar-rail-width);
+  max-width: var(--sidebar-rail-width);
+  min-width: var(--sidebar-rail-width);
+  transform: none;
   overflow: hidden;
-  pointer-events: none;
+  pointer-events: auto;
+}
+
+.sidebar.collapsed .sidebar-header h2,
+.sidebar.collapsed .sidebar-user-name,
+.sidebar.collapsed .sidebar-logout-label {
+  display: none;
+}
+
+.sidebar.collapsed .menu-list {
+  width: var(--sidebar-open-width);
+  min-width: var(--sidebar-open-width);
+  overflow-x: hidden;
+}
+
+.sidebar.collapsed .menu-content {
+  visibility: hidden;
 }
 
 .sidebar-header {
@@ -220,6 +239,10 @@
   color: #ffffff;
 }
 
+.sidebar-logout-icon {
+  display: none;
+}
+
 .sidebar-logout-btn {
   background: #3a5873;
   border: 1px solid #456781;
@@ -230,6 +253,12 @@
   cursor: pointer;
   transition: background 0.2s;
   flex-shrink: 0;
+}
+
+.sidebar.collapsed .sidebar-logout-icon {
+  display: inline;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .sidebar-logout-btn:hover {
@@ -249,10 +278,6 @@
   padding: 0;
 }
 
-.main-content.expanded {
-  margin-left: 0;
-}
-
 /* Shared page shell used / overridable by all routes */
 .main-content > * {
   width: 100%;
@@ -266,57 +291,13 @@
   display: none !important;
 }
 
-/* Floating Toggle Button */
-.floating-menu-toggle {
-  position: fixed;
-  top: 20px;
-  left: 20px;
-  z-index: 1000;
-  background: #2f485f;
-  color: white;
-  border: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 20px;
-  box-shadow: 0 10px 24px rgba(24, 33, 47, 0.22);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-  animation: slideIn 0.3s ease;
-}
-
-.floating-menu-toggle:hover {
-  background: #36546f;
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(24, 33, 47, 0.28);
-}
-
-@keyframes slideIn {
-  from {
-    transform: translateX(-60px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
 /* Responsive Design */
 @media (max-width: 768px) {
   .sidebar {
-    width: 240px;
-    flex-basis: 240px;
-    max-width: 240px;
-  }
-
-  .sidebar.collapsed {
-    width: 0;
-    flex-basis: 0;
-    max-width: 0;
+    --sidebar-open-width: 240px;
+    width: var(--sidebar-open-width);
+    flex-basis: var(--sidebar-open-width);
+    max-width: var(--sidebar-open-width);
   }
 
   .menu-label {
@@ -325,11 +306,5 @@
 
   .menu-description {
     font-size: 10px;
-  }
-
-  .floating-menu-toggle {
-    width: 44px;
-    height: 44px;
-    font-size: 18px;
   }
 }

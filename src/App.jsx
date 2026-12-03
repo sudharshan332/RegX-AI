@@ -99,7 +99,9 @@ function Dashboard() {
             <button
               className="menu-toggle-btn"
               onClick={() => setMenuVisible(!menuVisible)}
-              title={menuVisible ? 'Hide Menu' : 'Show Menu'}
+              title={menuVisible ? 'Collapse menu' : 'Expand menu'}
+              aria-label={menuVisible ? 'Collapse menu' : 'Expand menu'}
+              aria-expanded={menuVisible}
             >
               {menuVisible ? '◀' : '▶'}
             </button>
@@ -110,6 +112,8 @@ function Dashboard() {
                 key={item.id}
                 className={`menu-item ${activePage === item.id ? 'active' : ''}`}
                 onClick={() => navigateToPage(item.id)}
+                title={item.label}
+                aria-label={item.label}
               >
                 <span className="menu-icon">{item.icon}</span>
                 <div className="menu-content">
@@ -136,23 +140,14 @@ function Dashboard() {
                 ⚙
               </button>
             </div>
-            <button className="sidebar-logout-btn" onClick={logout} title="Sign out">
-              Logout
+            <button className="sidebar-logout-btn" onClick={logout} title="Sign out" aria-label="Sign out">
+              <span className="sidebar-logout-icon" aria-hidden="true">↪</span>
+              <span className="sidebar-logout-label">Logout</span>
             </button>
           </div>
         </nav>
 
-        {!menuVisible && (
-          <button
-            className="floating-menu-toggle"
-            onClick={() => setMenuVisible(true)}
-            title="Show Menu"
-          >
-            ☰
-          </button>
-        )}
-
-        <main className={`main-content ${menuVisible ? '' : 'expanded'}`}>
+        <main className="main-content">
           {visitedPages.map((id) => {
             const PageComponent = PAGE_COMPONENTS[id];
             if (!PageComponent) return null;
