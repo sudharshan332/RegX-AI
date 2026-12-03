@@ -197,11 +197,31 @@ from cursor_ai_rag import (
 )
 
 # ======================================================
-# Load environment variables from a .env file (GLEAN_TOKEN, etc.).
+# Load environment variables from a .env file (GLEAN_TOKEN, NAI keys, etc.).
 # Jira auth prefers User Settings → Atlassian Jira Personal Token (see user_keys).
+# NAI keys: NAI_Reasoning_API_KEY and NAI_Embedding_API_KEY in the repo .env.
 # Looks in the project root and the backend/ directory. Existing real env vars
-# always win. No-op if python-dotenv isn't installed.
+# always win.
 # ======================================================
+def _load_dotenv_file(path):
+    """Set unset variables from a .env file. Does not override the process env."""
+    if not path or not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            name = name.strip()
+            if not name or name in os.environ:
+                continue
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            os.environ[name] = value
+
+
 try:
     from dotenv import load_dotenv
 
@@ -209,7 +229,9 @@ try:
     load_dotenv(os.path.join(os.path.dirname(_here), ".env"))  # <repo>/.env
     load_dotenv(os.path.join(_here, ".env"))                    # <repo>/backend/.env
 except ImportError:
-    pass
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _load_dotenv_file(os.path.join(os.path.dirname(_here), ".env"))
+    _load_dotenv_file(os.path.join(_here, ".env"))
 
 # ======================================================
 # In-memory credential cache (stores LDAP passwords for Jita calls)
@@ -1222,16 +1244,18 @@ def nutest_branch_from_agave_task(task):
 # ======================================================
 # Flask Endpoint
 # ======================================================
-def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, merge=True):
+def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, merge=True, fetch_all=False):
     """
     Fetch test results for multiple tasks in batch.
 
     Args:
         task_ids: List of task IDs to fetch results for
-        limit: Number of results to fetch (default: 2000)
+        limit: Number of results to fetch per page (default: 2000)
         timeout: Request timeout in seconds (default: 120)
         merge: If True (default), JITA merges duplicate testcases across tasks.
                Handover / JITA analysis needs merge=False to count per-run passes.
+        fetch_all: If True, follow ``total`` page by page. Default stays one page
+               so existing callers keep the previous response.
 
     Returns:
         List of test results
@@ -1249,17 +1273,15 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
     
     logger.info(
         f"Fetching test results for {len(task_ids)} tasks "
-        f"(timeout: {timeout}s, limit: {limit}, merge={bool(merge)})"
+        f"(timeout: {timeout}s, limit: {limit}, merge={bool(merge)}, fetch_all={bool(fetch_all)})"
     )
-    
     logger.info(f"[agave_test_results API] Number of task_ids in query: {len(task_ids)}")
 
+    max_pages = 40 if fetch_all else 1
+    collected = []
+    start = 0
     try:
-        results = []
-        start = 0
-        total = None
-        page_limit = max(int(limit or 2000), 1)
-        while True:
+        for _page in range(max_pages):
             payload = {
                 "raw_query": {
                     "agave_task_id": {
@@ -1271,7 +1293,7 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
                     "test_log_url,comments"
                 ),
                 "start": start,
-                "limit": page_limit,
+                "limit": limit,
                 "sort": "agave_task_id,status",
                 "merge": bool(merge),
             }
@@ -1282,34 +1304,29 @@ def fetch_test_results_batch_with_pagination(task_ids, limit=2000, timeout=120, 
             )
             resp.raise_for_status()
             response_data = resp.json()
-            batch = response_data.get("data") or []
-            if total is None:
-                total = response_data.get("total", 0) or 0
-            results.extend(batch)
+            results = response_data.get("data") or []
+            total = response_data.get("total", 0) or 0
             logger.info(
-                "[agave_test_results API] page start=%s returned=%s total=%s merge=%s",
-                start, len(batch), total, payload.get("merge"),
+                "[agave_test_results API] Response - Total: %s, Returned: %s, start: %s, Merge enabled: %s",
+                total, len(results), start, payload.get("merge"),
             )
-            if not batch or len(results) >= total or len(batch) < page_limit:
+            if results and start == 0:
+                sample_tests = []
+                seen_sample = set()
+                for r in results:
+                    test_name = (r.get("test") or {}).get("name", "") if isinstance(r, dict) else ""
+                    if test_name and test_name not in seen_sample and len(sample_tests) < 3:
+                        sample_tests.append(test_name)
+                        seen_sample.add(test_name)
+                logger.info(f"[agave_test_results API] Sample test names (first 3 unique): {sample_tests}")
+            collected.extend(results)
+            start += len(results)
+            if not fetch_all or not results or len(results) < limit:
                 break
-            start += len(batch)
-            if start > 50000:
-                logger.warning("Stopping agave_test_results pagination after %s rows", len(results))
+            if total and start >= total:
                 break
-
-        if results:
-            sample_tests = []
-            seen_sample = set()
-            for r in results:
-                test_name = r.get("test", {}).get("name", "")
-                if test_name and test_name not in seen_sample and len(sample_tests) < 3:
-                    sample_tests.append(test_name)
-                    seen_sample.add(test_name)
-            logger.info(f"[agave_test_results API] Sample test names (first 3 unique): {sample_tests}")
-
-        logger.info(f"Fetched {len(results)} test results from {len(task_ids)} tasks (reported total {total})")
-        return results
-        
+        logger.info(f"Fetched {len(collected)} test results from {len(task_ids)} tasks")
+        return collected
     except requests.exceptions.Timeout as e:
         logger.error(f"Timeout fetching test results: {e}")
         raise requests.exceptions.Timeout(
@@ -13997,36 +14014,100 @@ def _fetch_tags_for_testcases(testcases, branch_key):
     return testcases
 
 
+# Completed runs only. In-progress / skipped rows have no usable Jita task.
+_TCMS_RESULT_EXCLUDED_STATUSES = (
+    "pending", "aborted", "killed", "notrun", "running", "skipped",
+)
+_MANUAL_RUN_PREFIX = "manual_update_by_"
+
+
+def _manual_runner_label(runner):
+    """Engineer-triggered runs have no Jita task. Label: manual_update_by_<user>."""
+    name = (runner or "").strip()
+    if "@" in name:
+        name = name.split("@", 1)[0]
+    name = re.sub(r"\s+", "_", name)
+    name = re.sub(r"[^A-Za-z0-9._-]", "", name)
+    if not name:
+        return ""
+    return f"{_MANUAL_RUN_PREFIX}{name}"
+
+
 def _jita_task_id_from_result(row):
-    """TCMS stores the Jita task under additional_data.jita_task_id.$oid."""
+    """
+    Jita task OID, or a manual-run label when TCMS runner is an engineer.
+
+    Jita runs store the task at additional_data.jita_task_id.$oid.
+    A non-jita runner (an engineer username) is a manual execution and has no task id.
+    """
     if not isinstance(row, dict):
         return ""
-    extra = row.get("additional_data") or {}
-    return _extract_mongo_oid(extra.get("jita_task_id") or row.get("jita_task_id"))
+    runner = str(row.get("runner") or "").strip()
+    if runner and runner.lower() != "jita":
+        return _manual_runner_label(runner)
+    extra = row.get("additional_data") if isinstance(row.get("additional_data"), dict) else {}
+    return _extract_mongo_oid(
+        extra.get("jita_task_id")
+        or row.get("jita_task_id")
+        or row.get("agave_task_id")
+        or extra.get("agave_task_id")
+    )
 
 
-def _latest_test_result(name, repo_branch):
-    """Latest failed/warning/infra/timeout test_results row for a name."""
-    raw_query = json.dumps({
-        "test_case.name": name,
-        "test_case.repo_branch": repo_branch,
-        "test_case.framework": "nutest-py3-tests",
-        "status": {"$in": ["failed", "warning", "infraerror", "timeout"]},
-    })
+def _pick_result_row(rows):
+    """Latest completed run only: data[0] when the API is sorted by -start_time."""
+    for row in rows or []:
+        if isinstance(row, dict):
+            return row
+    return None
+
+
+def _query_tcms_test_results(raw_query, sort="-start_time", limit=10):
     url = (
         "https://tcms.eng.nutanix.com/api/v1/test_results"
-        f"?raw_query={urllib.parse.quote(raw_query)}&sort=-end_time&limit=6"
+        f"?raw_query={urllib.parse.quote(raw_query)}&sort={sort}&limit={limit}"
     )
     resp = requests.get(url, auth=_tcms_auth(), verify=False, timeout=30)
     if resp.status_code != 200:
-        return None
+        return []
     rows = resp.json().get("data") or []
-    return rows[0] if rows else None
+    return rows if isinstance(rows, list) else []
+
+
+def _latest_test_result(name, repo_branch):
+    """Latest completed test_results row for a name (Jita or engineer-triggered)."""
+    primary = json.dumps({
+        "test_case.name": name,
+        "test_case.service": "NutestPy3Tests",
+        "test_case.repo_branch": repo_branch,
+        "test_case.package_type": "tar",
+        "status": {"$nin": list(_TCMS_RESULT_EXCLUDED_STATUSES)},
+    })
+    rows = _query_tcms_test_results(primary, sort="-start_time", limit=10)
+    if not rows:
+        # Keep the previous failed-result lookup when the broader query matches nothing.
+        fallback = json.dumps({
+            "test_case.name": name,
+            "test_case.repo_branch": repo_branch,
+            "test_case.framework": "nutest-py3-tests",
+            "status": {"$in": ["failed", "warning", "infraerror", "timeout"]},
+        })
+        rows = _query_tcms_test_results(fallback, sort="-end_time", limit=6)
+    return _pick_result_row(rows)
 
 
 def _apply_latest_result(tc, row):
     row = row or {}
     tc["jita_task_id"] = _jita_task_id_from_result(row)
+    runner = str(row.get("runner") or "").strip()
+    if runner:
+        tc["runner"] = runner
+    status = str(row.get("status") or "").strip()
+    if status:
+        tc["last_status"] = status
+    start = row.get("start_time")
+    if isinstance(start, dict) and start.get("$date"):
+        tc["last_run_date"] = datetime.utcfromtimestamp(start["$date"] / 1000).strftime("%Y-%m-%d %H:%M")
     extra = row.get("additional_data") or {}
     stage = extra.get("fail_stage")
     if stage:
@@ -14327,6 +14408,15 @@ def testcase_mgmt_jita_task_ids():
             continue
         if match.get("jita_task_id"):
             tc["jita_task_id"] = match["jita_task_id"]
+            changed = True
+        if match.get("runner"):
+            tc["runner"] = match["runner"]
+            changed = True
+        if match.get("last_status"):
+            tc["last_status"] = match["last_status"]
+            changed = True
+        if match.get("last_run_date"):
+            tc["last_run_date"] = match["last_run_date"]
             changed = True
         if match.get("fail_stage"):
             tc["fail_stage"] = match["fail_stage"]
@@ -19560,7 +19650,12 @@ def validate_user_api_keys():
             "message": "Not provided — optional if Reasoning key also covers embeddings",
         }
     else:
-        nai_check = nai_client.validate_api_key(nai_key, embed_api_key=nai_embed_key or None)
+        nai_check = nai_client.validate_api_key(
+            nai_key,
+            embed_api_key=nai_embed_key or None,
+            model=body.get("nai_model"),
+            username=username,
+        )
         results["nai_api_key"] = nai_check.get("chat") or {
             "valid": nai_check.get("valid"),
             "message": nai_check.get("message"),
@@ -20215,7 +20310,8 @@ def cursor_ai_analyze_testcase():
                 "session_id": session_id,
                 "analysis": analysis,
                 "ai_provider": "nai",
-                "model": nai_client.NAI_REASONING_DISPLAY,
+                "model": (analysis or {}).get("model")
+                or nai_client.resolve_model(None, username=username),
             })
 
         resp = requests.post(
@@ -21868,16 +21964,18 @@ def cursor_ai_chat_stream():
                 chat_messages.append({"role": role, "content": msg.get("content", "")})
 
         def nai_gen():
+            nai_model = nai_client.resolve_model(model, username=username)
             try:
                 reply = nai_client.chat_messages(
                     chat_messages,
+                    model=nai_model,
                     username=username,
                     max_tokens=4096,
                     timeout=180,
                 )
                 for chunk in nai_client.sse_chat_events(
                     reply,
-                    model=nai_client.NAI_REASONING_DISPLAY,
+                    model=nai_model,
                     agent_id=agent_id,
                     session_id=session_id or _nai_new_session_id(),
                     source="nai",
@@ -22038,9 +22136,11 @@ def cursor_ai_chat():
                 chat_messages.append({"role": role, "content": msg.get("content", "")})
 
         if provider == "nai":
+            nai_model = nai_client.resolve_model(model, username=username)
             try:
                 content = nai_client.chat_messages(
                     chat_messages,
+                    model=nai_model,
                     username=username,
                     max_tokens=4096,
                     timeout=120,
@@ -22055,7 +22155,7 @@ def cursor_ai_chat():
                 "success": True,
                 "reply": content,
                 "mode": mode,
-                "model": nai_client.NAI_REASONING_DISPLAY,
+                "model": nai_model,
                 "source": "nai",
                 "ai_provider": "nai",
                 "tools_used": [],
@@ -22685,7 +22785,9 @@ def jita_analysis():
         test_data = []
         if input_task_ids:
             try:
-                test_data = fetch_test_results_batch_with_pagination(input_task_ids, timeout=180, merge=False)
+                test_data = fetch_test_results_batch_with_pagination(
+                    input_task_ids, timeout=180, merge=False, fetch_all=True
+                )
                 logger.info(f"JITA Analysis | fetched {len(test_data)} test results from task ids")
             except Exception as fetch_err:
                 err_msg = str(fetch_err)
@@ -25743,6 +25845,131 @@ def _load_synced_skill_text(skill_id):
     return "\n".join(chunks), skill_dir
 
 
+def _load_cdp_skill_for_nai(skill_dir=None):
+    """Full local triage-cdp-test-failure text for NAI (no 16 KB prefix cut)."""
+    if not skill_dir:
+        skill_dir = os.path.join(_local_skills_root(), "triage-cdp-test-failure")
+    skill_md = os.path.join(skill_dir, "SKILL.md")
+    if not os.path.isfile(skill_md):
+        return None, skill_dir
+    chunks = []
+    with open(skill_md, "r", encoding="utf-8", errors="replace") as handle:
+        body = handle.read()
+    if not body.strip():
+        return None, skill_dir
+    chunks.append(body)
+    extra_name = "archived-logs-reference.md"
+    extra_path = os.path.join(skill_dir, extra_name)
+    if os.path.isfile(extra_path):
+        with open(extra_path, "r", encoding="utf-8", errors="replace") as handle:
+            chunks.append("\n\n# %s\n%s" % (extra_name, handle.read()))
+    return "\n".join(chunks), skill_dir
+
+
+def _build_nai_ai_skill_prompt(
+    analysis_type,
+    skill_used,
+    skill_text,
+    skill_dir,
+    testcase_name,
+    failure_stage,
+    skill_url,
+    exception_summary,
+    exception,
+    rdm_message,
+    tg_ticket,
+    jira_tickets,
+    steps_log,
+    nutest_test_log,
+):
+    """NAI user prompt. Failed tests follow the full local CDP skill; skipped tests stay on the short RDM prompt."""
+    if analysis_type == "failed" and skill_used == "triage-cdp-test-failure":
+        jira_line = ""
+        if jira_tickets:
+            jira_line = "- **Linked Jira:** %s\n" % ", ".join(str(t) for t in jira_tickets)
+        tg_line = (
+            "- **Triage Genie suggested ticket:** %s\n" % tg_ticket
+            if tg_ticket
+            else "- **Triage Genie suggested ticket:** none\n"
+        )
+        steps_block = ""
+        if steps_log:
+            steps_block = "steps.log snippet:\n```\n%s\n```\n" % (steps_log or "")[:3000]
+        nutest_block = ""
+        if nutest_test_log:
+            nutest_block = "nutest_test.log snippet:\n```\n%s\n```\n" % (nutest_test_log or "")[:3000]
+        return "\n".join([
+            "## Your Task",
+            "",
+            "You are triaging a failed nutest testcase. You MUST follow the",
+            "**triage-cdp-test-failure** skill.",
+            "",
+            "### Local synced skill (authoritative)",
+            "",
+            "Skill directory: `%s`" % (skill_dir or "RegX .cursor/skills/triage-cdp-test-failure"),
+            "",
+            "Follow this text from User Settings → Skill Sync. Do not re-read SKILL.md from Sourcegraph.",
+            "You have no MCP tools (no Sourcegraph, no Glean). Triage only from this skill text",
+            "and the log excerpts and known tickets below. Do not invent log lines, paths, or ticket keys.",
+            "Do not claim that Sourcegraph or Glean calls were made.",
+            "",
+            skill_text or "",
+            "",
+            "### Execute the skill",
+            "",
+            "The triage mode is **Archived Logs Mode**. The log directory URL is:",
+            "",
+            "```",
+            skill_url or "NO LOG URL PROVIDED",
+            "```",
+            "",
+            "**Testcase context (for reference — the skill workflow will guide you):**",
+            "- **Testcase:** %s" % (testcase_name or ""),
+            "- **Failure Stage:** %s" % (failure_stage or "Unknown"),
+            jira_line.rstrip(),
+            tg_line.rstrip(),
+            "- **Existing tickets from error-message search:** none pre-fetched. Do not search Glean.",
+            "- **Exception Summary:** %s" % (exception_summary or "N/A"),
+            "",
+            "Exception / Traceback:",
+            "```",
+            (exception or "N/A")[:5000],
+            "```",
+            "",
+            steps_block,
+            nutest_block,
+            "Known Jira tickets already linked to this test.",
+            "Put matching keys in jira_duplicates. Do not invent ticket keys: %s" % json.dumps(jira_tickets or []),
+            "",
+            "### Return structured results",
+            "",
+            "After following the skill, respond with one JSON object only using these keys:",
+            "root_cause, classification, failing_code, suggested_fix, confidence,",
+            "related_components, jira_duplicates, tg_ticket_validation, triage_report.",
+            "classification is one of: Test Issue | Product Issue | Infra Issue | Flaky / Timing.",
+            "confidence is one of: High | Medium | Low.",
+            "tg_ticket_validation is an object with ticket, verdict (Correct | Incorrect | Partial | Missing), and reason.",
+        ])
+
+    return "\n\n".join([
+        "Skill id: %s" % skill_used,
+        "Skill text:\n%s" % (skill_text or "")[:20000],
+        "Analysis type: %s" % analysis_type,
+        "Testcase: %s" % testcase_name,
+        "Failure stage: %s" % (failure_stage or "unknown"),
+        "Log or RDM URL: %s" % (skill_url or ""),
+        "Exception summary: %s" % (exception_summary or rdm_message or "")[:1500],
+        "Exception:\n%s" % (exception or rdm_message or "")[:2500],
+        "RDM message:\n%s" % (rdm_message or "")[:2000],
+        "Triage Genie ticket: %s" % (tg_ticket or ""),
+        "Known Jira tickets already linked to this test. "
+        "Put matching keys in jira_duplicates. Do not invent ticket keys: %s"
+        % json.dumps(jira_tickets or [])[:1500],
+        "steps.log:\n%s" % (steps_log or "")[:4000],
+        "nutest log:\n%s" % (nutest_test_log or "")[:4000],
+    ])
+
+
 def _skill_triage_record(analysis, skill_used, skill_dir, provider, model, error=None, session_id="", known_tickets=None):
     analysis = analysis if isinstance(analysis, dict) else {}
     tickets = []
@@ -25854,37 +26081,53 @@ def failed_analysis_ai_skill_triage():
 
         skill_url = rdm_link if analysis_type == "skipped" else test_log_url
         user_toks = resolve_user_settings_tokens(username)
-        model = nai_client.NAI_REASONING_DISPLAY if provider == "nai" else None
+        model = (
+            nai_client.resolve_model(None, username=username) if provider == "nai" else None
+        )
         analysis = {}
 
         if provider == "nai":
+            if analysis_type == "failed":
+                full_text, full_dir = _load_cdp_skill_for_nai(skill_dir)
+                if not full_text:
+                    return jsonify({
+                        "success": False,
+                        "error": (
+                            "Skill %s is not synced. Open User Settings → Skill Sync and sync it into RegX."
+                            % skill_used
+                        ),
+                        "skill_used": skill_used,
+                    }), 400
+                skill_text = full_text
+                skill_dir = full_dir
             system = (
                 "You are triaging a Nutanix test failure by following the supplied skill. "
                 "Apply the skill's evidence rules. Do not invent log lines, tickets, or paths. "
                 "Respond with one JSON object only using keys: root_cause, classification, "
-                "confidence, suggested_fix, triage_report, jira_duplicates, skill_used."
+                "failing_code, suggested_fix, confidence, related_components, jira_duplicates, "
+                "tg_ticket_validation, triage_report, skill_used."
             )
-            user = "\n\n".join([
-                "Skill id: %s" % skill_used,
-                "Skill text:\n%s" % skill_text[:20000],
-                "Analysis type: %s" % analysis_type,
-                "Testcase: %s" % testcase_name,
-                "Failure stage: %s" % (failure_stage or "unknown"),
-                "Log or RDM URL: %s" % (skill_url or ""),
-                "Exception summary: %s" % (exception_summary or rdm_message or "")[:1500],
-                "Exception:\n%s" % (exception or rdm_message or "")[:2500],
-                "RDM message:\n%s" % (rdm_message or "")[:2000],
-                "Triage Genie ticket: %s" % (tg_ticket or ""),
-                "Known Jira tickets already linked to this test. "
-                "Put matching keys in jira_duplicates. Do not invent ticket keys: %s"
-                % json.dumps(jira_tickets)[:1500],
-                "steps.log:\n%s" % (steps_log or "")[:4000],
-                "nutest log:\n%s" % (nutest_test_log or "")[:4000],
-            ])
+            user = _build_nai_ai_skill_prompt(
+                analysis_type,
+                skill_used,
+                skill_text,
+                skill_dir,
+                testcase_name,
+                failure_stage,
+                skill_url,
+                exception_summary,
+                exception,
+                rdm_message,
+                tg_ticket,
+                jira_tickets,
+                steps_log,
+                nutest_test_log,
+            )
             try:
                 content = nai_client.chat_text(
                     system,
                     user,
+                    model=model,
                     username=username,
                     max_tokens=3500,
                     timeout=180,
@@ -25898,13 +26141,26 @@ def failed_analysis_ai_skill_triage():
                     "require_key_setup": nai_err.status in (401, 403),
                 }), 502 if nai_err.status not in (401, 403) else 403
             parsed = nai_client.parse_json_object(content)
+            failing_code = parsed.get("failing_code")
+            if isinstance(failing_code, (dict, list)):
+                failing_code = json.dumps(failing_code)
+            related = parsed.get("related_components")
+            if not isinstance(related, list):
+                related = [str(related)] if related else []
+            tg_validation = parsed.get("tg_ticket_validation")
+            if not isinstance(tg_validation, dict):
+                tg_validation = {}
             analysis = {
                 "root_cause": str(parsed.get("root_cause") or content[:2000] or "").strip(),
                 "classification": str(parsed.get("classification") or "Unknown").strip(),
                 "confidence": str(parsed.get("confidence") or "").strip(),
                 "suggested_fix": str(parsed.get("suggested_fix") or "").strip(),
+                "failing_code": str(failing_code or "").strip(),
+                "related_components": related,
+                "tg_ticket_validation": tg_validation,
                 "triage_report": str(parsed.get("triage_report") or content[:6000] or "").strip(),
                 "jira_duplicates": parsed.get("jira_duplicates") if isinstance(parsed.get("jira_duplicates"), list) else [],
+                "skill_used": skill_used,
             }
         else:
             cursor_api_key = user_toks.get("cursor_api_key")
@@ -26253,7 +26509,7 @@ def failed_analysis_deep_ai():
             "error": token_status.get("nai", {}).get("error"),
             "claimed_success": token_status.get("nai", {}).get("ok"),
             "source": "user_settings",
-            "reasoning_model": nai_client.NAI_REASONING_DISPLAY,
+            "reasoning_model": nai_client.resolve_model(None, username=username),
             "embedding_model": nai_client.NAI_EMBEDDING_MODEL,
         }
         if isinstance(analysis, dict):
@@ -26289,7 +26545,7 @@ def failed_analysis_deep_ai():
             "ux_entry": "deep_ai",  # merged UX with Cursor AI column via shared session
             "ai_provider": provider,
             "model": (
-                nai_client.NAI_REASONING_DISPLAY if provider == "nai" else None
+                nai_client.resolve_model(None, username=username) if provider == "nai" else None
             ),
         }
 
@@ -26489,12 +26745,42 @@ def flux_nutest_branch():
 
 # Read-only release dashboard. Imported here so a failure cannot change earlier routes.
 from release_dashboard import register_routes as register_release_dashboard_routes
+def _release_dashboard_jira_details(ticket_ids):
+    """Jira status and bug type for release-dashboard component bugs.
+
+    Returns (details, available). A missing personal token leaves details
+    empty so QI numbers can still be returned.
+    """
+    jira_token = resolve_jira_token()
+    if not jira_token:
+        return {}, False
+    unique_ids = list(dict.fromkeys(ticket_ids))[:200]
+
+    def _one(ticket_id):
+        try:
+            jira_data = fetch_jira_ticket(
+                ticket_id, token=jira_token, fields="status,issuetype"
+            )
+            return ticket_id, _extract_jira_ticket_detail(jira_data)
+        except Exception as exc:
+            logger.warning("Component bug Jira lookup failed for %s: %s", ticket_id, exc)
+            return ticket_id, {"status": "N/A", "issue_type": "N/A", "bug_type": None}
+
+    results = {}
+    max_workers = min(10, len(unique_ids)) or 1
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for ticket_id, detail in pool.map(_one, unique_ids):
+            results[ticket_id] = detail
+    return results, True
+
+
 register_release_dashboard_routes(
     app,
     jwt_required,
     fetch_tasks=fetch_regression_tasks,
     fetch_results=fetch_test_results_batch_with_pagination,
     qi_impact=calculate_bulk_issues_qi_impact,
+    jira_details=_release_dashboard_jira_details,
 )
 
 

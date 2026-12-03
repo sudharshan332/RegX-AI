@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import api from "../api";
 import { API_BASE_URL } from "../config";
@@ -237,6 +237,177 @@ function Stat({ label, value, tone }) {
   );
 }
 
+function ActiveBugPanel({
+  active,
+  details,
+  loading,
+  error,
+  component,
+  mismatchOpen,
+  onToggleMismatch,
+}) {
+  const byTicket = {};
+  (details?.bugs || []).forEach((bug) => {
+    byTicket[bug.ticket] = bug;
+  });
+  const ready = Boolean(details);
+  const rows = (active || []).map((bug) => ({ ...bug, ...(byTicket[bug.ticket] || {}) }));
+  if (ready) {
+    rows.sort((left, right) => {
+      const leftImpact = left.overall_qi_impact;
+      const rightImpact = right.overall_qi_impact;
+      if (leftImpact == null && rightImpact == null) return String(left.ticket).localeCompare(String(right.ticket));
+      if (leftImpact == null) return 1;
+      if (rightImpact == null) return -1;
+      if (leftImpact !== rightImpact) return leftImpact - rightImpact;
+      return String(left.ticket).localeCompare(String(right.ticket));
+    });
+  }
+  const different = rows.filter((bug) => bug.match === "different");
+  const jiraMissing = ready && details.jira_available === false;
+  const [showDifferent, setShowDifferent] = useState(false);
+
+  function bugType(bug) {
+    if (!ready) return error ? "—" : "…";
+    if (jiraMissing && !bug.bug_type && !bug.issue_type) return "Unavailable";
+    return bug.bug_type || bug.issue_type || "—";
+  }
+
+  function bugStatus(bug) {
+    if (!ready) return error ? "—" : "…";
+    if (jiraMissing && !bug.status) return "Unavailable";
+    return bug.status || "—";
+  }
+
+  return (
+    <div className="rd-bug-stack">
+      <div className="rd-split">
+        <div className="rd-split-head">
+          <h3>Active bugs</h3>
+          {rows.length > 0 ? (
+            <a className="rd-jira-btn" href={jiraSearchUrl(rows.map((bug) => bug.ticket))} target="_blank" rel="noreferrer">Jira</a>
+          ) : null}
+        </div>
+        <p className="rd-note rd-bug-note">Sorted by QI impact, largest first.</p>
+        {error ? <p className="rd-error">{error}</p> : null}
+        {jiraMissing ? <p className="rd-status">Jira type and status need a personal token in User Settings.</p> : null}
+        {loading && !ready ? <p className="rd-status">Calculating QI impact…</p> : null}
+        {rows.length === 0 ? <p className="rd-status">None on the latest JITA run.</p> : (
+          <table className="rd-table rd-table-left rd-inner-table">
+            <thead>
+              <tr>
+                <th>Bug ID</th>
+                <th>Testcases</th>
+                <th>QI impact</th>
+                <th>Bug type</th>
+                <th>Bug status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((bug) => {
+                const id = jiraId(bug.ticket);
+                return (
+                  <tr key={bug.ticket}>
+                    <td>
+                      <a href={`${JIRA_URL}${id}`} target="_blank" rel="noreferrer">{id}</a>
+                    </td>
+                    <td>{bug.testcase_count ?? (bug.tests || []).length}</td>
+                    <td>{ready ? formatQi(bug.overall_qi_impact) : (error ? "—" : "…")}</td>
+                    <td>{bugType(bug)}</td>
+                    <td>{bugStatus(bug)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <label className="rd-show-tests rd-different-toggle">
+        <input
+          type="checkbox"
+          checked={showDifferent}
+          onChange={() => setShowDifferent((value) => !value)}
+        />
+        Different from TCMS ({different.length})
+      </label>
+      {showDifferent ? (
+      <div className="rd-split">
+        <div className="rd-split-head">
+          <h3>Different from TCMS</h3>
+          <span className="rd-split-count">{different.length}</span>
+        </div>
+        {different.length === 0 ? <p className="rd-status">None</p> : (
+          <table className="rd-table rd-table-left rd-inner-table">
+            <thead>
+              <tr>
+                <th>Bug ID</th>
+                <th>Testcases</th>
+                <th>Mismatch</th>
+              </tr>
+            </thead>
+            <tbody>
+              {different.map((bug) => {
+                const id = jiraId(bug.ticket);
+                const openKey = `${component}:${bug.ticket}`;
+                const open = mismatchOpen.has(openKey);
+                return (
+                  <React.Fragment key={bug.ticket}>
+                    <tr>
+                      <td>
+                        <a href={`${JIRA_URL}${id}`} target="_blank" rel="noreferrer">{id}</a>
+                      </td>
+                      <td>{bug.testcase_count ?? (bug.tests || []).length}</td>
+                      <td>
+                        <label className="rd-mismatch-box">
+                          <input
+                            type="checkbox"
+                            checked={open}
+                            onChange={() => onToggleMismatch(openKey)}
+                          />
+                          Show mismatch
+                        </label>
+                      </td>
+                    </tr>
+                    {open ? (
+                      <tr>
+                        <td colSpan={3}>
+                          {(bug.mismatches || []).length === 0 ? (
+                            <p className="rd-status">No per-test mismatch rows.</p>
+                          ) : (
+                            <table className="rd-table rd-table-left rd-inner-table rd-nested">
+                              <thead>
+                                <tr>
+                                  <th>Test</th>
+                                  <th>TCMS ticket</th>
+                                  <th>JITA ticket</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(bug.mismatches || []).map((item) => (
+                                  <tr key={item.test}>
+                                    <td className="rd-test-name">{item.test}</td>
+                                    <td>{(item.tcms_tickets || []).map(jiraId).filter(Boolean).join(", ") || "—"}</td>
+                                    <td>{(item.jita_tickets || []).map(jiraId).filter(Boolean).join(", ") || id}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </td>
+                      </tr>
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      ) : null}
+    </div>
+  );
+}
+
 function GapTable({ rows }) {
   if (!rows || rows.length === 0) {
     return <p className="rd-status">None</p>;
@@ -298,9 +469,16 @@ export default function ReleaseDashboard() {
   const [compareError, setCompareError] = useState("");
   const [gap, setGap] = useState("sync_gap");
   const [openComponent, setOpenComponent] = useState("");
+  const [bugDetails, setBugDetails] = useState({});
+  const [bugDetailsError, setBugDetailsError] = useState({});
+  const [mismatchOpen, setMismatchOpen] = useState(() => new Set());
+  const bugDetailsRef = useRef({});
+  const bugEpoch = useRef(0);
   const [qi, setQi] = useState(null);
   const [qiLoading, setQiLoading] = useState(false);
   const [qiError, setQiError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const pageActive = useRef(readAppLocation().page === "release-dashboard");
 
   const selected = releases.find((item) => item.milestone === milestone) || { milestone };
 
@@ -320,7 +498,12 @@ export default function ReleaseDashboard() {
   useEffect(() => {
     const syncTab = () => {
       const location = readAppLocation();
-      if (location.page !== "release-dashboard") return;
+      const active = location.page === "release-dashboard";
+      if (active && !pageActive.current) {
+        setRefreshKey((current) => current + 1);
+      }
+      pageActive.current = active;
+      if (!active) return;
       setTab(location.tab === "feats" ? "feats" : "summary");
     };
     window.addEventListener("hashchange", syncTab);
@@ -373,6 +556,12 @@ export default function ReleaseDashboard() {
     setCompareError("");
     setQi(null);
     setQiError("");
+    setOpenComponent("");
+    bugEpoch.current += 1;
+    bugDetailsRef.current = {};
+    setBugDetails({});
+    setBugDetailsError({});
+    setMismatchOpen(new Set());
     const params = { milestone, type: viewType };
     if (current.root) params.root = current.root;
     if (current.branch) params.branch = current.branch;
@@ -393,7 +582,7 @@ export default function ReleaseDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [tab, milestone, releases, viewType]);
+  }, [tab, milestone, releases, viewType, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -414,7 +603,7 @@ export default function ReleaseDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [milestone]);
+  }, [milestone, refreshKey]);
 
   useEffect(() => {
     if (tab !== "summary" || !summary || tagsFor !== milestone || tags.length === 0) return undefined;
@@ -422,6 +611,10 @@ export default function ReleaseDashboard() {
     const current = releases.find((item) => item.milestone === milestone) || { milestone };
     setCompareLoading(true);
     setCompareError("");
+    bugEpoch.current += 1;
+    bugDetailsRef.current = {};
+    setBugDetails({});
+    setBugDetailsError({});
     const body = { milestone, type: viewType };
     if (current.root) body.root = current.root;
     if (current.branch) body.branch = current.branch;
@@ -443,6 +636,47 @@ export default function ReleaseDashboard() {
       cancelled = true;
     };
   }, [tab, summary, tags, tagsFor, milestone, releases, viewType]);
+
+  useEffect(() => {
+    if (!openComponent || !comparison?.comparison) return undefined;
+    const row = (comparison.comparison.components || []).find((item) => item.component === openComponent);
+    const active = row?.active_bugs || [];
+    if (!row || active.length === 0) return undefined;
+    if (bugDetailsRef.current[openComponent]?.data || bugDetailsRef.current[openComponent]?.loading) {
+      return undefined;
+    }
+    const epoch = bugEpoch.current;
+    bugDetailsRef.current[openComponent] = { loading: true };
+    setBugDetails((prev) => ({ ...prev, [openComponent]: { loading: true } }));
+    setBugDetailsError((prev) => ({ ...prev, [openComponent]: "" }));
+    const body = {
+      milestone,
+      bugs: active.map((bug) => ({ ticket: bug.ticket, tests: bug.tests || [] })),
+      tests: row.test_names || [],
+    };
+    api
+      .post(`${API}/component-bug-details`, body, { timeout: 180000 })
+      .then((response) => {
+        if (bugEpoch.current !== epoch) return;
+        const next = { loading: false, data: response.data };
+        bugDetailsRef.current[openComponent] = next;
+        setBugDetails((prev) => ({ ...prev, [openComponent]: next }));
+      })
+      .catch((err) => {
+        if (bugEpoch.current !== epoch) return;
+        delete bugDetailsRef.current[openComponent];
+        setBugDetails((prev) => {
+          const next = { ...prev };
+          delete next[openComponent];
+          return next;
+        });
+        setBugDetailsError((prev) => ({
+          ...prev,
+          [openComponent]: err.response?.data?.error || err.message || "QI lookup failed",
+        }));
+      });
+    return undefined;
+  }, [openComponent, comparison, milestone]);
 
   function addRelease(event) {
     event.preventDefault();
@@ -555,6 +789,15 @@ export default function ReleaseDashboard() {
     ? gap
     : "sync_gap";
   const gapBlock = report ? report[gapKey] : null;
+
+  function toggleMismatch(key) {
+    setMismatchOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   function toggleFeat(name) {
     setOpenFeats((prev) => {
@@ -912,7 +1155,7 @@ export default function ReleaseDashboard() {
                                 {!jitaReady ? (tags.length === 0 ? "Add tags" : (compareLoading ? "…" : "—")) : (
                                   <span className="rd-cell-actions">
                                     <button type="button" className="rd-feat-link" onClick={() => setOpenComponent(isOpen ? "" : row.component)}>
-                                      {jita?.active_count ?? 0}
+                                      {isOpen ? "▾" : "▸"} {jita?.active_count ?? 0}
                                     </button>
                                     {active.length > 0 ? (
                                       <a className="rd-jira-btn" href={jiraSearchUrl(active.map((bug) => bug.ticket))} target="_blank" rel="noreferrer">Jira</a>
@@ -934,53 +1177,26 @@ export default function ReleaseDashboard() {
                             {isOpen && jitaReady && (
                               <tr className="rd-expand">
                                 <td colSpan={11}>
-                                  <div className="rd-split">
-                                    <div className="rd-panel-head">
-                                      <h3>Active bugs</h3>
-                                      <span className="rd-cell-actions">
-                                        {active.length > 0 ? (
-                                          <a className="rd-jira-btn" href={jiraSearchUrl(active.map((bug) => bug.ticket))} target="_blank" rel="noreferrer">Jira</a>
-                                        ) : null}
-                                        <button type="button" className="rd-jira-btn" onClick={() => setOpenComponent("")}>Close</button>
-                                      </span>
-                                    </div>
-                                    {active.length === 0 ? <p className="rd-status">None on the latest JITA run.</p> : (
-                                      <ul className="rd-bug-list">
-                                        {active.map((bug) => (
-                                          <li key={bug.ticket}>
-                                            <a href={`${JIRA_URL}${jiraId(bug.ticket)}`} target="_blank" rel="noreferrer">{jiraId(bug.ticket)}</a>
-                                            <span className={`rd-match rd-match-${bug.match}`}>{bug.match === "different" ? "Different from TCMS" : "Same as TCMS"}</span>
-                                            <span className="rd-test-name">{(bug.tests || []).join(", ")}</span>
-                                          </li>
+                                  <div className="rd-expand-host">
+                                  <ActiveBugPanel
+                                    active={active}
+                                    details={bugDetails[row.component]?.data}
+                                    loading={Boolean(bugDetails[row.component]?.loading)}
+                                    error={bugDetailsError[row.component]}
+                                    component={row.component}
+                                    mismatchOpen={mismatchOpen}
+                                    onToggleMismatch={toggleMismatch}
+                                  />
+                                  {(row.open_bugs || []).length > 0 && (
+                                    <div className="rd-open-bugs">
+                                      <h3>Open TCMS bugs</h3>
+                                      <p>
+                                        {(row.open_bugs || []).map((ticket) => (
+                                          <a key={ticket} href={`${JIRA_URL}${jiraId(ticket)}`} target="_blank" rel="noreferrer">{jiraId(ticket)}</a>
                                         ))}
-                                      </ul>
-                                    )}
-                                    <div className="rd-panel-head">
-                                      <h3>Top QI bugs</h3>
-                                      {topQi.length > 0 ? (
-                                        <a className="rd-jira-btn" href={jiraSearchUrl(topQi.map((bug) => bug.ticket))} target="_blank" rel="noreferrer">Jira</a>
-                                      ) : null}
+                                      </p>
                                     </div>
-                                    {topQi.length === 0 ? <p className="rd-status">None</p> : (
-                                      <ul className="rd-bug-list">
-                                        {topQi.map((bug) => (
-                                          <li key={bug.ticket}>
-                                            <a href={`${JIRA_URL}${jiraId(bug.ticket)}`} target="_blank" rel="noreferrer">{jiraId(bug.ticket)}</a>
-                                            <span>{bug.testcase_count} tests, QI impact {bug.qi_impact}</span>
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
-                                    {(row.open_bugs || []).length > 0 && (
-                                      <>
-                                        <h3>Open TCMS bugs</h3>
-                                        <p>
-                                          {(row.open_bugs || []).map((ticket) => (
-                                            <a key={ticket} href={`${JIRA_URL}${jiraId(ticket)}`} target="_blank" rel="noreferrer">{jiraId(ticket)}</a>
-                                          ))}
-                                        </p>
-                                      </>
-                                    )}
+                                  )}
                                   </div>
                                 </td>
                               </tr>
@@ -996,8 +1212,8 @@ export default function ReleaseDashboard() {
               <section className="rd-panel">
                 <h2>JITA comparison</h2>
                 <p className="rd-note">
-                  Tags for this release are added and deleted next to the release selector. Full regression, upgrade,
-                  and external storage together are the execution status compared with TCMS.
+                  Tags for this release are added and deleted next to the release selector. Differences use the latest
+                  TCMS result and the latest run on the added tags. Opening this page loads both again.
                 </p>
                 {tags.length === 0 && !tagError ? (
                   <p className="rd-status">No JITA tags yet. Add tags beside the release selector.</p>

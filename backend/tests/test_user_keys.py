@@ -7,6 +7,7 @@ from user_keys import (
     clear_login_credential,
     get_ai_provider,
     get_login_credential,
+    get_nai_model,
     get_user_key,
     get_user_keys_masked,
     mask_secret,
@@ -103,6 +104,20 @@ class TestUserKeys(unittest.TestCase):
         again = upsert_user_keys("dave", {"ai_provider": "cursor"})
         self.assertEqual(again["ai_provider"], "cursor")
         self.assertEqual(get_ai_provider("dave"), "cursor")
+
+    def test_nai_model_pref_roundtrip_and_unknown(self):
+        default = "nemotron3-fp4-uni"
+        beam = "Nutanix Enterprise AI/ntnx-beam"
+        self.assertEqual(get_nai_model("maya"), default)
+        masked = upsert_user_keys("maya", {"nai_model": beam})
+        self.assertEqual(masked["nai_model"], beam)
+        self.assertEqual(get_nai_model("maya"), beam)
+        self.assertEqual(get_user_keys_masked("Maya")["nai_model"], beam)
+        unknown = upsert_user_keys("maya", {"nai_model": "claude-sonnet-4-5"})
+        self.assertEqual(unknown["nai_model"], default)
+        self.assertEqual(get_nai_model("Maya"), default)
+        folded = upsert_user_keys("maya", {"nai_model": "nutanix enterprise ai/ntnx-muse-glimmer"})
+        self.assertEqual(folded["nai_model"], "Nutanix Enterprise AI/ntnx-muse-glimmer")
 
     def test_service_token_user_overrides_env(self):
         os.environ["SOURCEGRAPH_TOKEN"] = "svc-sourcegraph"

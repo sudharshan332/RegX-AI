@@ -746,8 +746,17 @@ class ReleaseSummaryTests(unittest.TestCase):
         active = {bug["ticket"]: bug for bug in curator["active_bugs"]}
         self.assertEqual(active["ENG-1"]["match"], "same")
         self.assertEqual(active["ENG-1"]["tests"], ["same_case"])
+        self.assertEqual(active["ENG-1"]["testcase_count"], 1)
+        self.assertEqual(active["ENG-1"]["mismatches"], [])
         self.assertEqual(active["ENG-9"]["match"], "different")
         self.assertEqual(active["ENG-9"]["tests"], ["diff_case"])
+        self.assertEqual(active["ENG-9"]["testcase_count"], 1)
+        self.assertEqual(active["ENG-9"]["mismatches"], [{
+            "test": "diff_case",
+            "tcms_tickets": ["ENG-2"],
+            "jita_tickets": ["ENG-9"],
+        }])
+        self.assertEqual(curator["test_names"], ["same_case", "diff_case", "missing_case"])
         self.assertNotIn("ENG-2", active)
         self.assertNotIn("ENG-3", active)
         self.assertEqual(
@@ -755,7 +764,53 @@ class ReleaseSummaryTests(unittest.TestCase):
             ["ENG-3", "ENG-9", "ENG-1"],
         )
 
-    def test_comparison_classes_and_pass_on_any_tag(self):
+    def test_component_bug_details_sorts_by_overall_qi(self):
+        seen = {}
+
+        def qi(grouped, test_data, tag=None):
+            seen["tag"] = tag
+            seen["names"] = [row["test"]["name"] for row in test_data]
+            return {"bulk_issues_with_qi": {
+                "ENG-1": {"average_qi": 90, "qi_impact": -10, "overall_qi_impact": -1},
+                "ENG-9": {"average_qi": 10, "qi_impact": -90, "overall_qi_impact": -9},
+            }}
+
+        def jira(ids):
+            self.assertEqual(ids, ["ENG-1", "ENG-9"])
+            return {
+                "ENG-1": {"status": "Open", "bug_type": "Product Bug", "issue_type": "Bug"},
+                "ENG-9": {"status": "In Progress", "bug_type": "Test Bug", "issue_type": "Test Bug"},
+            }, True
+
+        payload = rd.component_bug_details(
+            [{"ticket": "ENG-1", "tests": ["a"]}, {"ticket": "ENG-9", "tests": ["b", "c"]}],
+            ["a", "b", "c", "d"],
+            qi,
+            "7.7",
+            jira_details=jira,
+        )
+        self.assertEqual([bug["ticket"] for bug in payload["bugs"]], ["ENG-9", "ENG-1"])
+        self.assertEqual(payload["bugs"][0]["bug_type"], "Test Bug")
+        self.assertEqual(payload["bugs"][0]["status"], "In Progress")
+        self.assertEqual(payload["bugs"][0]["testcase_count"], 2)
+        self.assertEqual(payload["bugs"][0]["overall_qi_impact"], -9)
+        self.assertTrue(payload["jira_available"])
+        self.assertEqual(seen["tag"], "7.7")
+        self.assertEqual(seen["names"], ["a", "b", "c", "d"])
+
+        quiet = rd.component_bug_details(
+            [{"ticket": "ENG-1", "tests": ["a"]}],
+            ["a"],
+            qi,
+            "7.7",
+            jira_details=lambda ids: ({}, False),
+        )
+        self.assertIsNone(quiet["bugs"][0]["status"])
+        self.assertIsNone(quiet["bugs"][0]["bug_type"])
+        self.assertEqual(quiet["bugs"][0]["overall_qi_impact"], -1)
+        self.assertFalse(quiet["jira_available"])
+
+    def test_comparison_uses_the_latest_run(self):
         tcms = [
             {"name": "cdp.sync", "status": "", "result": "other", "tickets": []},
             {"name": "cdp.mismatch", "status": "Failed", "result": "fail", "tickets": []},
@@ -780,18 +835,85 @@ class ReleaseSummaryTests(unittest.TestCase):
         self.assertEqual(report["matched_count"], 1)
         self.assertEqual(report["per_tag"][0]["task_count"], 3)
 
-        union = rd.build_comparison(
-            [{"name": "cdp.a", "status": "Succeeded", "result": "pass", "tickets": []}],
+        latest_on_tag = rd.build_comparison(
+            [{"name": "cdp.a", "status": "Failed", "result": "fail", "tickets": []}],
+            [{
+                "label": "Full regression",
+                "tag": "full",
+                "task_count": 2,
+                "tests": [
+                    {"name": "cdp.a", "status": "Succeeded", "task_time": 10, "agave_task_id": "old"},
+                    {"name": "cdp.a", "status": "Failed", "task_time": 30, "agave_task_id": "new"},
+                ],
+            }],
+        )
+        self.assertEqual(latest_on_tag["per_tag"][0]["failed"], 1)
+        self.assertEqual(latest_on_tag["per_tag"][0]["passed"], 0)
+        self.assertEqual(latest_on_tag["status_mismatch"]["count"], 0)
+        self.assertEqual(latest_on_tag["matched_count"], 1)
+
+        newer_fail = rd.build_comparison(
+            [{"name": "cdp.a", "status": "Succeeded", "result": "pass", "tickets": [], "run_time": 1}],
             [
-                {"label": "Full regression", "tag": "full", "task_count": 1, "tests": [{"name": "cdp.a", "status": "Failed"}]},
-                {"label": "Upgrade", "tag": "upgrade", "task_count": 1, "tests": [{"name": "cdp.a", "status": "Succeeded"}]},
+                {"label": "Full regression", "tag": "full", "task_count": 1, "tests": [
+                    {"name": "cdp.a", "status": "Succeeded", "task_time": 10, "agave_task_id": "old"},
+                ]},
+                {"label": "Upgrade", "tag": "upgrade", "task_count": 1, "tests": [
+                    {"name": "cdp.a", "status": "Failed", "task_time": 30, "agave_task_id": "new"},
+                ]},
             ],
         )
-        self.assertEqual(union["combined"]["passed"], 1)
-        self.assertEqual(union["status_mismatch"]["count"], 0)
-        self.assertEqual(union["matched_count"], 1)
-        self.assertEqual(union["per_tag"][0]["failed"], 1)
-        self.assertEqual(union["per_tag"][1]["passed"], 1)
+        self.assertEqual(newer_fail["combined"]["failed"], 1)
+        self.assertEqual(newer_fail["status_mismatch"]["count"], 1)
+        self.assertEqual(newer_fail["status_mismatch"]["items"][0]["jita_status"], "Failed")
+        self.assertEqual(newer_fail["status_mismatch"]["items"][0]["jita_tags"], ["Upgrade"])
+        self.assertEqual(newer_fail["per_tag"][0]["passed"], 1)
+        self.assertEqual(newer_fail["per_tag"][1]["failed"], 1)
+
+        newer_pass = rd.build_comparison(
+            [{"name": "cdp.a", "status": "Succeeded", "result": "pass", "tickets": []}],
+            [
+                {"label": "Full regression", "tag": "full", "task_count": 1, "tests": [
+                    {"name": "cdp.a", "status": "Failed", "task_time": 10, "agave_task_id": "old"},
+                ]},
+                {"label": "Upgrade", "tag": "upgrade", "task_count": 1, "tests": [
+                    {"name": "cdp.a", "status": "Succeeded", "task_time": 30, "agave_task_id": "new"},
+                ]},
+            ],
+        )
+        self.assertEqual(newer_pass["combined"]["passed"], 1)
+        self.assertEqual(newer_pass["status_mismatch"]["count"], 0)
+        self.assertEqual(newer_pass["matched_count"], 1)
+        self.assertEqual(newer_pass["per_tag"][0]["failed"], 1)
+        self.assertEqual(newer_pass["per_tag"][1]["passed"], 1)
+
+        newer_tcms = rd.build_comparison(
+            [
+                {"name": "cdp.a", "status": "Succeeded", "result": "pass", "tickets": [], "run_time": 10},
+                {"name": "cdp.a", "status": "Failed", "result": "fail", "tickets": ["ENG-9"], "run_time": 40},
+            ],
+            [{
+                "label": "Full regression",
+                "tag": "full",
+                "tests": [{"name": "cdp.a", "status": "Failed", "task_time": 40, "agave_task_id": "t"}],
+            }],
+        )
+        self.assertEqual(newer_tcms["matched_count"], 1)
+        self.assertEqual(newer_tcms["status_mismatch"]["count"], 0)
+
+        equal_time = rd.build_comparison(
+            [
+                {"name": "cdp.a", "status": "Failed", "result": "fail", "tickets": [], "run_time": 10},
+                {"name": "cdp.a", "status": "Succeeded", "result": "pass", "tickets": [], "run_time": 10},
+            ],
+            [{
+                "label": "Full regression",
+                "tag": "full",
+                "tests": [{"name": "cdp.a", "status": "Failed", "task_time": 10, "agave_task_id": "t"}],
+            }],
+        )
+        self.assertEqual(equal_time["status_mismatch"]["count"], 1)
+        self.assertEqual(equal_time["status_mismatch"]["items"][0]["tcms_status"], "Succeeded")
 
     def test_bulk_tickets_need_more_than_five_failed_tests(self):
         records = [

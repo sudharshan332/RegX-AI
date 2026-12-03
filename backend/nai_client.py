@@ -8,7 +8,7 @@ Endpoints (override via env):
   Chat:       NAI_CHAT_BASE  (gateway chat/completions)
   Embeddings: NAI_EMBED_BASE (/embeddings)
 Models:
-  Reasoning:  NAI_REASONING_MODEL  (API id: nemotron3-fp4-uni)
+  Chat:       per-user ``nai_model`` (Enterprise AI catalog ids)
   Embedding:  NAI_EMBEDDING_MODEL  (eng-embed-01)
 """
 
@@ -25,10 +25,24 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 logger = logging.getLogger(__name__)
 
-# Display name shown in UI vs API model id used in requests.
+# Legacy display / API ids. New chats use NAI_CHAT_MODELS via the user preference.
 NAI_REASONING_DISPLAY = "nemotron-3-fp4-04"
 NAI_REASONING_MODEL = os.getenv("NAI_REASONING_MODEL", "nemotron3-fp4-uni")
 NAI_EMBEDDING_MODEL = os.getenv("NAI_EMBEDDING_MODEL", "eng-embed-01")
+
+# Gateway model ids for chat/completions (User Settings → NAI model).
+# Default matches the corp gateway curl: model nemotron3-fp4-uni.
+NAI_CHAT_MODELS = (
+    "nemotron3-fp4-uni",
+    "Nutanix Enterprise AI/beam-1-501b",
+    "Nutanix Enterprise AI/muse-spark-816b",
+    "Nutanix Enterprise AI/ntnx-beam",
+    "Nutanix Enterprise AI/ntnx-laguna-s-2-1",
+    "Nutanix Enterprise AI/ntnx-muse-glimmer",
+    "Nutanix Enterprise AI/ntnx-muse-spark",
+    "Nutanix Enterprise AI/ntnx-nemotron3-super",
+)
+DEFAULT_NAI_MODEL = NAI_REASONING_MODEL
 
 NAI_CHAT_BASE = os.getenv(
     "NAI_CHAT_BASE",
@@ -68,9 +82,19 @@ _EMBED_BASE_CANDIDATES = tuple(
 _WORKING_CHAT: Dict[str, str] = {"base": "", "auth": "bearer"}
 _WORKING_EMBED: Dict[str, str] = {"base": "", "auth": "bearer"}
 
-# Legacy aliases still honored as env fallbacks (never hardcode secrets in git).
-_ENV_KEY_NAMES = ("NAI_API_KEY", "AI_API_KEY")
-_ENV_EMBED_KEY_NAMES = ("NAI_EMBED_API_KEY", "NAI_API_KEY", "AI_API_KEY")
+# .env names. First match wins. User Settings keys still override these.
+# Legacy aliases remain so older deployments keep working.
+_ENV_KEY_NAMES = (
+    "NAI_REASONING_API_KEY",
+    "NAI_Reasoning_API_KEY",
+    "NAI_API_KEY",
+    "AI_API_KEY",
+)
+_ENV_EMBED_KEY_NAMES = (
+    "NAI_EMBEDDING_API_KEY",
+    "NAI_Embedding_API_KEY",
+    "NAI_EMBED_API_KEY",
+)
 
 SSL_CTX = ssl.create_default_context()
 SSL_CTX.check_hostname = False
@@ -90,6 +114,22 @@ def sanitize_api_key(value: Optional[str]) -> str:
     return key
 
 
+def access_key_format_error(value: Optional[str], env_name: str = "NAI_Reasoning_API_KEY") -> str:
+    """Return a user-facing message when a pasted NAI key is not a full UUID."""
+    key = sanitize_api_key(value)
+    parts = key.split("-") if key else []
+    if len(parts) == 5 and all(part.isalnum() for part in parts):
+        lengths = [len(part) for part in parts]
+        if lengths != [8, 4, 4, 4, 12]:
+            return (
+                "%s is not a full NAI Access Key. A key looks like 8-4-4-4-12 characters. "
+                "This value is %s. Copy the complete Access Key from Nutanix Enterprise AI "
+                "into .env and restart the backend."
+                % (env_name, "-".join(str(n) for n in lengths))
+            )
+    return ""
+
+
 def looks_like_key_name(value: Optional[str]) -> bool:
     """Heuristic: NAI 'Key Name' labels are not bearer tokens."""
     key = sanitize_api_key(value)
@@ -102,19 +142,18 @@ def looks_like_key_name(value: Optional[str]) -> bool:
         return True
     return False
 
-# Map UI / legacy model ids onto the NAI reasoning model.
-_MODEL_ALIASES = {
-    NAI_REASONING_DISPLAY: NAI_REASONING_MODEL,
-    "nemotron-3-fp4-04": NAI_REASONING_MODEL,
-    "nemotron-3-fp4-05": NAI_REASONING_MODEL,
-    "nemotron3-fp4-uni": NAI_REASONING_MODEL,
-    "hack-reason": NAI_REASONING_MODEL,
-    "claude-sonnet-4-5": NAI_REASONING_MODEL,
-    "claude-haiku-4-5": NAI_REASONING_MODEL,
-    "claude-sonnet-4-6": NAI_REASONING_MODEL,
-    "claude-sonnet-4.6": NAI_REASONING_MODEL,
-    "claude-sonnet-4.6-high": NAI_REASONING_MODEL,
-    "auto-smart": NAI_REASONING_MODEL,
+# Cursor-page and older NAI ids. These never override the saved chat model.
+_LEGACY_MODEL_IDS = {
+    NAI_REASONING_DISPLAY,
+    "nemotron-3-fp4-04",
+    "nemotron-3-fp4-05",
+    "hack-reason",
+    "claude-sonnet-4-5",
+    "claude-haiku-4-5",
+    "claude-sonnet-4-6",
+    "claude-sonnet-4.6",
+    "claude-sonnet-4.6-high",
+    "auto-smart",
 }
 
 
@@ -127,11 +166,89 @@ class NaiError(Exception):
         self.body = body or ""
 
 
-def resolve_model(model: Optional[str] = None) -> str:
+def _catalog_model(model: Optional[str]) -> str:
     raw = (model or "").strip()
     if not raw:
+        return ""
+    for mid in NAI_CHAT_MODELS:
+        if raw == mid or raw.lower() == mid.lower():
+            return mid
+    return ""
+
+
+def _saved_nai_model(username: Optional[str] = None) -> str:
+    """User Settings chat model, or the catalog default."""
+    try:
+        from user_keys import get_nai_model
+
+        return get_nai_model(username) or DEFAULT_NAI_MODEL
+    except Exception:
+        return DEFAULT_NAI_MODEL
+
+
+def gateway_model_id(model: Optional[str] = None) -> str:
+    """Unified-endpoint name the corp gateway expects in ``model``.
+
+    Catalog ids are ``Nutanix Enterprise AI/<endpoint>``. The gateway matches
+    the endpoint name only. A catalog label that is not assigned to the API
+    key returns 401 ``failed to validate API Key against multi-endpoint types``.
+    """
+    raw = (model or "").strip()
+    prefix = "Nutanix Enterprise AI/"
+    if raw.lower().startswith(prefix.lower()):
+        raw = raw[len(prefix):].strip()
+    return raw
+
+
+def reasoning_request_model(model: Optional[str] = None, username: Optional[str] = None) -> str:
+    """Model string sent to the corp chat gateway.
+
+    The working request uses ``nemotron3-fp4-uni``. Catalog labels such as
+    ``Nutanix Enterprise AI/...`` are not that endpoint, so they map to it.
+    """
+    explicit = (model or "").strip()
+    if explicit.lower() == NAI_REASONING_MODEL.lower():
         return NAI_REASONING_MODEL
-    return _MODEL_ALIASES.get(raw, _MODEL_ALIASES.get(raw.lower(), raw))
+    resolved = resolve_model(model, username=username)
+    if (
+        not resolved
+        or resolved in _LEGACY_MODEL_IDS
+        or resolved.lower().startswith("nutanix enterprise ai/")
+    ):
+        return NAI_REASONING_MODEL
+    return gateway_model_id(resolved) or NAI_REASONING_MODEL
+
+
+def catalog_gateway_models(preferred: Optional[str] = None) -> List[str]:
+    """Endpoint names to try, preferred first, then the rest of the catalog."""
+    names: List[str] = []
+    seeds: List[str] = []
+    if preferred:
+        seeds.append(preferred)
+    seeds.extend(NAI_CHAT_MODELS)
+    for mid in seeds:
+        short = gateway_model_id(mid)
+        if short and short not in names:
+            names.append(short)
+    return names
+
+
+def resolve_model(model: Optional[str] = None, username: Optional[str] = None) -> str:
+    """Catalog id if ``model`` is one; otherwise the user's saved NAI model.
+
+    Empty, unknown, and legacy Cursor / nemotron ids (``_LEGACY_MODEL_IDS``)
+    fall back to the saved model so a page-local Claude selection cannot
+    override NAI chat.
+    """
+    catalog = _catalog_model(model)
+    if catalog:
+        return catalog
+    raw = (model or "").strip()
+    if raw and raw not in _LEGACY_MODEL_IDS and raw.lower() not in {
+        item.lower() for item in _LEGACY_MODEL_IDS
+    }:
+        logger.debug("NAI model %r is not in the catalog; using the saved model", raw)
+    return _saved_nai_model(username)
 
 
 def env_api_key() -> str:
@@ -156,19 +273,26 @@ def resolve_api_key(
     *,
     purpose: str = "chat",
 ) -> str:
-    """Prefer explicit → per-user Settings key → env fallback.
+    """Prefer explicit → .env key → per-user Settings key.
+
+    A non-empty ``NAI_Reasoning_API_KEY`` or ``NAI_Embedding_API_KEY`` overrides
+    the key saved in User Settings so a restarted backend uses the .env value.
 
     ``purpose``:
-      - ``chat`` / ``reasoning`` → ``nai_api_key``
-      - ``embed`` / ``embedding`` → ``nai_embed_api_key`` then ``nai_api_key``
+      - ``chat`` / ``reasoning`` → ``NAI_Reasoning_API_KEY`` then ``nai_api_key``
+      - ``embed`` / ``embedding`` → ``NAI_Embedding_API_KEY`` then ``nai_embed_api_key``
     """
     cleaned = sanitize_api_key(explicit)
     if cleaned:
         return cleaned
-    uname = (username or "").strip()
     want_embed = purpose in ("embed", "embedding", "embeddings")
+    env_key = env_embed_api_key() if want_embed else env_api_key()
+    if env_key:
+        logger.info("NAI %s key source=env", "embedding" if want_embed else "reasoning")
+        return env_key
+    uname = (username or "").strip()
     key_names = (
-        ("nai_embed_api_key", "nai_api_key") if want_embed else ("nai_api_key",)
+        ("nai_embed_api_key",) if want_embed else ("nai_api_key",)
     )
     if uname:
         try:
@@ -177,10 +301,15 @@ def resolve_api_key(
             for key_name in key_names:
                 user_key = sanitize_api_key(get_user_key(uname, key_name) or "")
                 if user_key:
+                    logger.info(
+                        "NAI %s key source=user_settings (%s is empty)",
+                        "embedding" if want_embed else "reasoning",
+                        "NAI_Embedding_API_KEY" if want_embed else "NAI_Reasoning_API_KEY",
+                    )
                     return user_key
         except Exception as exc:
             logger.warning("Could not load NAI key for %s: %s", uname, exc)
-    return env_embed_api_key() if want_embed else env_api_key()
+    return ""
 
 
 def _headers(api_key: str, auth_style: str = "bearer") -> Dict[str, str]:
@@ -467,7 +596,7 @@ def chat_completions(
     key = resolve_api_key(username=username, explicit=api_key, purpose="chat")
     if not key:
         raise NaiError(
-            "NAI Reasoning Access Key missing. Save it under Settings → API Keys → NAI Reasoning Access Key.",
+            "NAI Reasoning Access Key missing. Set NAI_Reasoning_API_KEY in .env or save it under Settings → API Keys.",
             status=403,
         )
     if looks_like_key_name(key):
@@ -476,10 +605,14 @@ def chat_completions(
             "Paste the secret token issued for chat/completions.",
             status=401,
         )
+    format_error = access_key_format_error(key)
+    if format_error:
+        raise NaiError(format_error, status=401)
     # Match Enterprise AI gateway samples: model + messages are required.
+    # The gateway model field is the unified endpoint name, not the catalog label.
     # Keep optional fields minimal — some gateway key types reject extras.
     payload: Dict[str, Any] = {
-        "model": resolve_model(model),
+        "model": reasoning_request_model(model, username=username),
         "messages": list(messages),
     }
     if max_tokens is not None:
@@ -621,7 +754,30 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / ((na ** 0.5) * (nb ** 0.5))
 
 
-def _validate_chat_key(api_key: str) -> Dict[str, Any]:
+def _probe_corp_chat(api_key: str, model_name: str, timeout: int = 45) -> Dict[str, Any]:
+    """One Bearer call to the corp gateway for a unified endpoint name."""
+    corp_base = "https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1"
+    data = _post_json(
+        f"{corp_base}/chat/completions",
+        {
+            "model": model_name,
+            "messages": [
+                {"role": "system", "content": "You are helpful"},
+                {"role": "user", "content": "Reply with exactly one word: hello"},
+            ],
+        },
+        api_key,
+        timeout=timeout,
+        auth_style="bearer",
+    )
+    return data
+
+
+def _validate_chat_key(
+    api_key: str,
+    model: Optional[str] = None,
+    username: Optional[str] = None,
+) -> Dict[str, Any]:
     """Live check against reasoning chat/completions gateway."""
     key = sanitize_api_key(api_key)
     corp_chat = (
@@ -638,63 +794,72 @@ def _validate_chat_key(api_key: str) -> Dict[str, Any]:
                 f"{corp_chat}."
             ),
         }
-    try:
-        # Exact shape from the known-good corp curl sample (no max_tokens / stream).
-        # Force corp-first candidates (never prefer beta just because embeddings work there).
-        _WORKING_CHAT["base"] = "https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1"
-        _WORKING_CHAT["auth"] = "bearer"
-        resp = chat_completions(
-            [
-                {"role": "system", "content": "You are helpful"},
-                {"role": "user", "content": "Reply with exactly one word: hello"},
-            ],
-            api_key=key,
-            max_tokens=None,
-            timeout=60,
-        )
-        text = extract_message_content(resp)
-        used_base = _WORKING_CHAT.get("base") or NAI_CHAT_BASE
-        return {
-            "valid": True,
-            "message": (
-                f"Reasoning OK against {used_base} "
-                f"(requested {NAI_REASONING_MODEL}, "
-                f"auth={_WORKING_CHAT.get('auth') or 'bearer'})"
-            ),
-            "sample": (text or "")[:80],
-            "endpoint": f"{used_base}/chat/completions",
-        }
-    except NaiError as exc:
-        body = f"{exc} {exc.body}".lower()
-        hint = (
-            f" Save the corp chat Access Key (the Bearer token that works with "
-            f"`curl {corp_chat}`) into NAI Reasoning Access Key. "
-            "Do not reuse the beta embeddings token here — Embedding and Reasoning "
-            "use different NAI hosts/keys."
-        )
-        if exc.status in (401, 403):
+    format_error = access_key_format_error(key)
+    if format_error:
+        return {"valid": False, "message": format_error, "endpoint": corp_chat}
+    selected = NAI_REASONING_MODEL
+    # Try the saved model first; if the key is assigned to a different unified
+    # endpoint, iterate through the rest of the catalog so validation discovers
+    # the endpoint the key actually authorizes (avoids false 401 "multi-endpoint").
+    candidates = catalog_gateway_models(selected)
+    tried: List[str] = []
+    last_error: Optional[NaiError] = None
+    for endpoint_name in candidates:
+        tried.append(endpoint_name)
+        try:
+            resp = _probe_corp_chat(key, endpoint_name)
+            text = extract_message_content(resp)
+            _WORKING_CHAT["base"] = "https://nai-dre.corp.p10y.ntnxdpro.com/enterpriseai/gateway/v1"
+            _WORKING_CHAT["auth"] = "bearer"
+            note = ""
+            if endpoint_name != selected:
+                note = (
+                    f" The saved NAI model endpoint is {selected}; this key is assigned "
+                    f"to {endpoint_name}. Select that model on this page."
+                )
             return {
-                "valid": False,
-                "message": f"Unauthorized on Reasoning endpoint: {exc}.{hint}",
-                "endpoint": corp_chat,
-            }
-        if exc.status == 404 or "404" in body:
-            return {
-                "valid": False,
+                "valid": True,
                 "message": (
-                    f"Reasoning chat endpoint failed: {exc}.{hint} "
-                    "If curl to corp gateway works, re-paste that same token and "
-                    "restart the backend so it uses corp-first routing."
+                    f"Reasoning OK against {corp_chat} "
+                    f"(unified endpoint {endpoint_name}, auth=bearer).{note}"
                 ),
+                "sample": (text or "")[:80],
                 "endpoint": corp_chat,
+                "model": endpoint_name,
             }
+        except NaiError as exc:
+            last_error = exc
+            body = f"{exc} {exc.body}".lower()
+            # Only a wrong endpoint name is worth trying the next catalog model.
+            if "multi-endpoint" not in body:
+                break
+            continue
+        except Exception as exc:
+            return {"valid": None, "message": f"Could not reach NAI Reasoning: {exc}"}
+
+    exc = last_error or NaiError("NAI Reasoning check failed", status=502)
+    body = f"{exc} {exc.body}".lower()
+    if "multi-endpoint" in body or exc.status in (401, 403):
         return {
-            "valid": None,
-            "message": f"Reasoning live check failed: {exc}.{hint}",
+            "valid": False,
+            "message": (
+                "Unauthorized on Reasoning endpoint: this API key is not assigned to a "
+                "chat unified endpoint. In Nutanix Enterprise AI, open API Client Keys "
+                "and assign this key to the unified endpoint named "
+                f"{selected} (NAI model on this page). The gateway model must be that "
+                "endpoint name, not an embeddings key. Tried: "
+                + ", ".join(tried)
+                + f". Gateway: {corp_chat}."
+            ),
             "endpoint": corp_chat,
+            "model": selected,
         }
-    except Exception as exc:
-        return {"valid": None, "message": f"Could not reach NAI Reasoning: {exc}"}
+    return {
+        "valid": None if exc.status not in (401, 403, 404) else False,
+        "message": f"Reasoning live check failed: {exc}. Gateway: {corp_chat}.",
+        "endpoint": corp_chat,
+        "model": selected,
+    }
 
 
 def _validate_embed_key(api_key: str) -> Dict[str, Any]:
@@ -737,7 +902,12 @@ def _validate_embed_key(api_key: str) -> Dict[str, Any]:
         return {"valid": None, "message": f"Could not reach NAI Embedding: {exc}"}
 
 
-def validate_api_key(api_key: str, embed_api_key: Optional[str] = None) -> Dict[str, Any]:
+def validate_api_key(
+    api_key: str,
+    embed_api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    username: Optional[str] = None,
+) -> Dict[str, Any]:
     """Validate Reasoning and Embedding keys against their real endpoints.
 
     Returns overall ``valid`` True only if Reasoning succeeds (required for AI ops).
@@ -759,20 +929,24 @@ def validate_api_key(api_key: str, embed_api_key: Optional[str] = None) -> Dict[
     }
     # If Reasoning field empty but Embedding key works, try that token for chat too.
     chat_try_key = chat_key or (embed_key if embed_result.get("valid") is True else "")
-    chat_result = _validate_chat_key(chat_try_key) if chat_try_key else {
+    chat_result = _validate_chat_key(chat_try_key, model=model, username=username) if chat_try_key else {
         "valid": None,
         "message": "Reasoning key not provided",
     }
     # One more attempt: if dedicated Reasoning key failed with empty-key/redirect
     # symptoms, retry chat using the known-good Embedding token on the embed host.
+    # Skip when the gateway already said the key is not a chat unified-endpoint key.
+    chat_msg = (chat_result.get("message") or "").lower()
     if (
         chat_result.get("valid") is False
         and embed_result.get("valid") is True
         and embed_key
         and chat_key
         and embed_key != chat_key
+        and "multi-endpoint" not in chat_msg
+        and "not assigned to a chat unified endpoint" not in chat_msg
     ):
-        retry = _validate_chat_key(embed_key)
+        retry = _validate_chat_key(embed_key, model=model, username=username)
         if retry.get("valid") is True:
             chat_result = retry
             chat_result["message"] = (
@@ -872,10 +1046,11 @@ def analyze_testcase_with_nai(
         f"steps.log (truncated):\n{(steps_log or '')[:4000]}",
         f"nutest log (truncated):\n{(nutest_test_log or '')[:4000]}",
     ]
+    resolved = resolve_model(model, username=username)
     content = chat_text(
         system,
         "\n\n".join(user_parts),
-        model=model,
+        model=resolved,
         api_key=api_key,
         username=username,
         max_tokens=3500,
@@ -903,7 +1078,7 @@ def analyze_testcase_with_nai(
         "jira_duplicates": parsed.get("jira_duplicates") or [],
         "triage_report": str(parsed.get("triage_report") or content[:6000] or "").strip(),
         "provider": "nai",
-        "model": resolve_model(model),
+        "model": resolved,
     }
     if not isinstance(analysis["related_components"], list):
         analysis["related_components"] = [str(analysis["related_components"])]
@@ -935,10 +1110,11 @@ def follow_up_with_nai(
         f"Recovery context:\n{json.dumps(ctx, indent=2)[:2000]}\n\n"
         f"User question:\n{(question or '').strip()}"
     )
+    resolved = resolve_model(model, username=username)
     content = chat_text(
         system,
         user,
-        model=model,
+        model=resolved,
         api_key=api_key,
         username=username,
         max_tokens=2500,
@@ -960,7 +1136,7 @@ def follow_up_with_nai(
             parsed.get("triage_report") or prior.get("triage_report") or ""
         ).strip(),
         "provider": "nai",
-        "model": resolve_model(model),
+        "model": resolved,
     }
 
 
@@ -982,7 +1158,7 @@ def sse_chat_events(
     done = {
         "type": "done",
         "reply": text,
-        "model": model or NAI_REASONING_DISPLAY,
+        "model": model or DEFAULT_NAI_MODEL,
         "agent_id": agent_id or "",
         "session_id": session_id or "",
         "source": source,

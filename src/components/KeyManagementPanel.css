@@ -81,6 +81,31 @@
   cursor: not-allowed;
 }
 
+.nai-model-field {
+  margin-top: 14px;
+}
+
+.nai-model-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  background: #fff;
+  color: #2c3e50;
+}
+
+.nai-model-select:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+}
+
+.nai-model-select:disabled {
+  background-color: #f5f5f5;
+  cursor: not-allowed;
+}
+
 .toggle-visibility-btn {
   padding: 10px 12px;
   background: #f8f9fa;

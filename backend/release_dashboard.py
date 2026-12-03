@@ -75,6 +75,7 @@ _BUG_TYPES = "product,test,framework,infra,other"
 _fetch_tasks = None
 _fetch_results = None
 _qi_impact = None
+_jira_details = None
 
 
 class DashboardError(Exception):
@@ -1090,37 +1091,55 @@ def _prefer_result(existing, incoming):
             tags.append(label)
 
 
+def _summary_record(item):
+    """One TCMS row, using the latest pass entry on that document."""
+    if not isinstance(item, dict):
+        return None
+    tc = item.get("test_case") if isinstance(item.get("test_case"), dict) else {}
+    name = str(item.get("name") or tc.get("name") or "").strip()
+    if not name:
+        return None
+    run = _branch_run(item)
+    status = str(run.get("status") or "").strip()
+    components = _component_names(item)
+    return {
+        "name": name,
+        "status": status,
+        "result": _result_kind(status),
+        "qi": _published_qi(item),
+        "component": components[0],
+        "components": components,
+        "triaged": _triaged(run),
+        "tickets": _ticket_ids(run.get("tickets")) or _ticket_ids(item.get("tickets")),
+        "tags": [],
+        "run_time": _run_time(run),
+    }
+
+
 def summary_records(rows):
     """One row per test name. A pass beats a fail, which beats no result."""
     by_name = {}
     for item in rows or []:
-        if not isinstance(item, dict):
+        record = _summary_record(item)
+        if record is None:
             continue
-        tc = item.get("test_case") if isinstance(item.get("test_case"), dict) else {}
-        name = str(item.get("name") or tc.get("name") or "").strip()
-        if not name:
-            continue
-        run = _branch_run(item)
-        status = str(run.get("status") or "").strip()
-        components = _component_names(item)
-        record = {
-            "name": name,
-            "status": status,
-            "result": _result_kind(status),
-            "qi": _published_qi(item),
-            "component": components[0],
-            "components": components,
-            "triaged": _triaged(run),
-            "tickets": _ticket_ids(run.get("tickets")) or _ticket_ids(item.get("tickets")),
-            "tags": [],
-        }
-        key = name.lower()
+        key = record["name"].lower()
         current = by_name.get(key)
         if current is None:
             by_name[key] = record
         else:
             _prefer_result(current, record)
     return list(by_name.values())
+
+
+def comparison_tcms_records(rows):
+    """Every TCMS row, with run time, so comparison can keep the newest run."""
+    records = []
+    for item in rows or []:
+        record = _summary_record(item)
+        if record is not None:
+            records.append(record)
+    return records
 
 
 def _execution(records):
@@ -1707,7 +1726,13 @@ def _jita_name(row):
     return ""
 
 
+def _jita_recency(record):
+    """Newest JITA row wins. end_time, then task id. Matches latest_jita_by_test."""
+    return (_epoch(record.get("task_time")), str(record.get("task_id") or ""))
+
+
 def _index_results(rows, label):
+    """One row per test: the newest run on this tag, not a pass over a fail."""
     indexed = {}
     for row in rows or []:
         if not isinstance(row, dict):
@@ -1722,16 +1747,38 @@ def _index_results(rows, label):
             "result": _result_kind(status),
             "qi": None,
             "component": "",
-            "tickets": [],
+            "tickets": _jita_tickets(row),
             "tags": [label] if label else [],
+            "task_time": _epoch(row.get("task_time")),
+            "task_id": _result_task_oid(row),
         }
         key = name.lower()
         current = indexed.get(key)
-        if current is None:
+        if current is None or _jita_recency(incoming) > _jita_recency(current):
             indexed[key] = incoming
-        else:
-            _prefer_result(current, incoming)
     return indexed
+
+
+def _prefer_latest_tcms(existing, incoming):
+    """A later TCMS run replaces an earlier one. Equal times still prefer a pass."""
+    existing_time = existing.get("run_time") or 0
+    incoming_time = incoming.get("run_time") or 0
+    if incoming_time > existing_time:
+        existing["name"] = incoming.get("name") or existing.get("name")
+        existing["status"] = incoming.get("status")
+        existing["result"] = incoming.get("result")
+        existing["tickets"] = list(incoming.get("tickets") or [])
+        existing["triaged"] = bool(incoming.get("triaged"))
+        existing["qi"] = incoming.get("qi")
+        existing["run_time"] = incoming_time
+        _merge_components(existing, incoming)
+        return
+    if incoming_time == existing_time:
+        _prefer_result(existing, incoming)
+        return
+    if not existing.get("tickets") and incoming.get("tickets"):
+        existing["tickets"] = list(incoming["tickets"])
+    _merge_components(existing, incoming)
 
 
 def _rollup(indexed):
@@ -1744,11 +1791,13 @@ def _pack(items):
 
 
 def build_comparison(tcms_records, tag_results):
-    """Compare the TCMS set with the union of JITA tag results.
+    """Compare the latest TCMS result with the latest JITA run on the saved tags.
 
-    A pass on any tag wins over a fail. TCMS stays the release record:
-    missing JITA rows, not-run rows that JITA already finished, pass/fail
-    disagreements, and JITA rows outside the TCMS type are called out.
+    Within a tag and across tags, the newest task time wins, then the task id.
+    The difference row names only the tag that produced that run. A newer TCMS
+    run replaces an older one; equal times still prefer a pass. Missing JITA
+    rows, not-run rows that JITA already finished, pass/fail disagreements, and
+    JITA rows outside the TCMS type are called out.
     """
     tcms = {}
     for rec in tcms_records or []:
@@ -1761,7 +1810,7 @@ def build_comparison(tcms_records, tag_results):
         if current is None:
             tcms[key] = dict(rec)
         else:
-            _prefer_result(current, rec)
+            _prefer_latest_tcms(current, rec)
 
     per_tag = []
     union = {}
@@ -1778,10 +1827,8 @@ def build_comparison(tcms_records, tag_results):
         per_tag.append(counts)
         for key, record in indexed.items():
             current = union.get(key)
-            if current is None:
+            if current is None or _jita_recency(record) > _jita_recency(current):
                 union[key] = dict(record)
-            else:
-                _prefer_result(current, record)
 
     not_triggered = []
     sync_gap = []
@@ -1950,11 +1997,22 @@ def active_bugs_by_component(records, latest_jita):
             if jita_ids:
                 for ticket in jita_ids:
                     match = "same" if ticket in tcms_ids else "different"
-                    slot = active.setdefault(ticket, {"ticket": ticket, "match": "same", "tests": []})
+                    slot = active.setdefault(ticket, {
+                        "ticket": ticket,
+                        "match": "same",
+                        "tests": [],
+                        "mismatches": [],
+                    })
                     if match == "different":
                         slot["match"] = "different"
                     if rec["name"] not in slot["tests"]:
                         slot["tests"].append(rec["name"])
+                        if match == "different":
+                            slot["mismatches"].append({
+                                "test": rec["name"],
+                                "tcms_tickets": list(tcms_ids),
+                                "jita_tickets": list(jita_ids),
+                            })
                 group_ids = jita_ids
             else:
                 group_ids = tcms_ids
@@ -1966,6 +2024,17 @@ def active_bugs_by_component(records, latest_jita):
                     group["tests"].append(rec["name"])
                     group["qi"].append(_qi_number(rec))
         active_bugs = sorted(active.values(), key=lambda item: item["ticket"])
+        for bug in active_bugs:
+            bug["testcase_count"] = len(bug["tests"])
+            bug.setdefault("mismatches", [])
+        test_names = []
+        seen_names = set()
+        for rec in bucket["tests"]:
+            key = rec["name"].lower()
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+            test_names.append(rec["name"])
         total_tests = len(bucket["names"]) or 1
         ranked = []
         for group in impact.values():
@@ -1985,10 +2054,91 @@ def active_bugs_by_component(records, latest_jita):
             "component": name,
             "active_count": len(active_bugs),
             "active_bugs": active_bugs,
+            "test_names": test_names,
             "top_qi": ranked[:_TOP_QI],
         })
     rows.sort(key=lambda item: item["component"].lower())
     return rows
+
+
+def component_bug_details(bugs, test_names, qi_impact, milestone, jira_details=None):
+    """QI impact and Jira type/status for the active tickets of one component.
+
+    ``test_names`` is the component's test list and is the QI denominator.
+    ``jira_details`` returns ``(details_by_ticket, available)``. A missing
+    token leaves type and status empty and still returns the QI numbers.
+    """
+    grouped = {}
+    order = []
+    for bug in bugs or []:
+        if not isinstance(bug, dict):
+            continue
+        ticket = str(bug.get("ticket") or "").strip()
+        if not ticket or ticket in grouped:
+            continue
+        names = []
+        for name in bug.get("tests") or []:
+            text = str(name or "").strip()
+            if text and text not in names:
+                names.append(text)
+        grouped[ticket] = names
+        order.append(ticket)
+
+    names = []
+    seen = set()
+    for name in list(test_names or []):
+        text = str(name or "").strip()
+        key = text.lower()
+        if text and key not in seen:
+            seen.add(key)
+            names.append(text)
+    for ticket_tests in grouped.values():
+        for text in ticket_tests:
+            key = text.lower()
+            if key not in seen:
+                seen.add(key)
+                names.append(text)
+
+    with_qi = {}
+    if grouped and qi_impact is not None:
+        test_data = [{"test": {"name": name}, "status": ""} for name in names]
+        qi = qi_impact(grouped, test_data, tag=milestone) or {}
+        with_qi = qi.get("bulk_issues_with_qi") or {}
+
+    jira = {}
+    jira_ready = False
+    if jira_details is not None and order:
+        try:
+            loaded = jira_details(order)
+        except Exception as exc:
+            logger.warning("Component bug Jira lookup failed: %s", exc)
+            loaded = ({}, False)
+        if isinstance(loaded, tuple) and len(loaded) == 2:
+            jira, jira_ready = loaded[0] or {}, bool(loaded[1])
+        elif isinstance(loaded, dict):
+            jira, jira_ready = loaded, True
+
+    rows = []
+    for ticket in order:
+        detail = with_qi.get(ticket) or {}
+        info = (jira or {}).get(ticket) or {}
+        rows.append({
+            "ticket": ticket,
+            "tests": grouped[ticket],
+            "testcase_count": len(grouped[ticket]),
+            "average_qi": detail.get("average_qi"),
+            "qi_impact": detail.get("qi_impact"),
+            "overall_qi_impact": detail.get("overall_qi_impact"),
+            "bug_type": info.get("bug_type") if jira_ready else None,
+            "issue_type": info.get("issue_type") if jira_ready else None,
+            "status": info.get("status") if jira_ready else None,
+        })
+    rows.sort(key=lambda bug: (
+        bug.get("overall_qi_impact") is None,
+        bug.get("overall_qi_impact") if bug.get("overall_qi_impact") is not None else 0,
+        bug.get("ticket") or "",
+    ))
+    return {"bugs": rows, "jira_available": jira_ready}
 
 
 def bulk_tickets(records, minimum=_BULK_MIN):
@@ -2034,7 +2184,7 @@ def _collect_tag_results(tags):
             entry["task_count"] = len(ids)
             if ids:
                 stamped = []
-                for row in _fetch_results(ids) or []:
+                for row in _fetch_results(ids, merge=False, fetch_all=True) or []:
                     if not isinstance(row, dict):
                         continue
                     copied = dict(row)
@@ -2074,14 +2224,16 @@ def _summary_context():
     return milestone, kind, info
 
 
-def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_impact=None):
-    global _fetch_tasks, _fetch_results, _qi_impact
+def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_impact=None, jira_details=None):
+    global _fetch_tasks, _fetch_results, _qi_impact, _jira_details
     if fetch_tasks is not None:
         _fetch_tasks = fetch_tasks
     if fetch_results is not None:
         _fetch_results = fetch_results
     if qi_impact is not None:
         _qi_impact = qi_impact
+    if jira_details is not None:
+        _jira_details = jira_details
     @app.route("/mcp/regression/release-dashboard", methods=["GET"])
     @app.route("/api/mcp/regression/release-dashboard", methods=["GET"])
     @jwt_required
@@ -2207,7 +2359,7 @@ def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_
             tag_results = _collect_tag_results(tags)
         except DashboardError as exc:
             return jsonify({"error": str(exc)}), 502
-        comparison = build_comparison(summary_records(rows), tag_results)
+        comparison = build_comparison(comparison_tcms_records(rows), tag_results)
         return jsonify({
             "milestone": milestone,
             "type": kind,
@@ -2269,3 +2421,33 @@ def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_
             "bulk_issues": grouped,
             "bugs": bugs,
         })
+
+    @app.route("/mcp/regression/release-dashboard/component-bug-details", methods=["POST"])
+    @app.route("/api/mcp/regression/release-dashboard/component-bug-details", methods=["POST"])
+    @jwt_required
+    def release_dashboard_component_bug_details():
+        body = request.get_json(silent=True) or {}
+        milestone = str(body.get("milestone") or "").strip()
+        if not _MILESTONE_RE.match(milestone):
+            return jsonify({"error": "Unsupported release"}), 400
+        if _qi_impact is None:
+            return jsonify({"error": "QI lookup is not available"}), 500
+        bugs = body.get("bugs") or []
+        if not isinstance(bugs, list):
+            return jsonify({"error": "bugs must be a list"}), 400
+        test_names = body.get("tests") or body.get("test_names") or []
+        if not isinstance(test_names, list):
+            return jsonify({"error": "tests must be a list"}), 400
+        try:
+            payload = component_bug_details(
+                bugs[:200],
+                test_names,
+                _qi_impact,
+                milestone,
+                jira_details=_jira_details,
+            )
+        except Exception as exc:
+            logger.warning("Component bug details failed: %s", exc)
+            return jsonify({"error": "QI lookup failed"}), 502
+        payload["milestone"] = milestone
+        return jsonify(payload)
