@@ -94,6 +94,112 @@ def resolve_clone_pc_branch(clone_to, candidate_branch_names):
     return None, query
 
 
+# Resource-section image selection copied onto an upgrade clone.
+IMAGE_CLONE_FIELDS = (
+    "image_branch",
+    "image_build_type",
+    "image_build_selection",
+    "image_commit",
+    "image_gbn",
+)
+
+
+def name_has_upgrade(text):
+    """True when a JP or testcase name contains the upgrade keyword."""
+    return "upgrade" in str(text or "").lower()
+
+
+def iter_test_names(entries):
+    """Yield testcase names from a request list or a JITA ``tests`` array."""
+    if not entries:
+        return
+    if isinstance(entries, str):
+        name = entries.strip()
+        if name:
+            yield name
+        return
+    for entry in entries:
+        if isinstance(entry, str):
+            name = entry.strip()
+            if name:
+                yield name
+        elif isinstance(entry, dict):
+            raw = entry.get("name") or entry.get("test") or entry.get("path")
+            if isinstance(raw, str) and raw.strip():
+                yield raw.strip()
+
+
+def source_image_branch(source_jp):
+    """Resource-section image branch on a source job profile, or empty."""
+    if not isinstance(source_jp, dict):
+        return ""
+    branch = str(source_jp.get("image_branch") or "").strip()
+    if branch.lower() in ("", "none", "null"):
+        return ""
+    return branch
+
+
+def is_upgrade_clone(source_jp, testcase_names=None, source_tests=None, extra_names=None):
+    """Upgrade when a JP, testcase, test-set, or test name contains 'upgrade'."""
+    if isinstance(source_jp, dict) and name_has_upgrade(source_jp.get("name")):
+        return True
+    for name in iter_test_names(testcase_names):
+        if name_has_upgrade(name):
+            return True
+    for name in iter_test_names(source_tests):
+        if name_has_upgrade(name):
+            return True
+    for name in iter_test_names(extra_names):
+        if name_has_upgrade(name):
+            return True
+    return False
+
+
+def upgrade_image_pc_base(source_jp, testcase_names=None, source_tests=None, extra_names=None):
+    """Image branch to use as the PC base, or '' to keep the clone-target PC.
+
+    An upgrade clone with a resource-section image branch returns that branch
+    (for example ``ganges-7.6.1-stable`` → Prism Central ``ganges-7.6.1-stable-pc``).
+    Anything else returns '' so the caller leaves Prism Central on the target.
+    """
+    if not is_upgrade_clone(source_jp, testcase_names, source_tests, extra_names):
+        return ""
+    return source_image_branch(source_jp)
+
+
+def upgrade_pc_branch_name(image_branch, candidate_branch_names=None):
+    """Prism Central branch for an upgrade image: ``{image_branch}-pc``.
+
+    Uses JITA's exact casing when the search hit is present. If JITA did not
+    return that name, still return ``{image_branch}-pc`` so the clone does not
+    keep the target NOS PC branch.
+    """
+    image_branch = (image_branch or "").strip()
+    if not image_branch:
+        return ""
+    resolved, missing = resolve_clone_pc_branch(image_branch, candidate_branch_names)
+    if resolved:
+        return resolved
+    return missing or f"{image_branch}-pc"
+
+
+def preserve_source_image_fields(jp_payload, source_jp):
+    """Copy the source image selection onto the clone.
+
+    No-op when the source has no image branch. Does not touch NOS/git.
+    """
+    if not isinstance(jp_payload, dict) or not isinstance(source_jp, dict):
+        return False
+    branch = source_image_branch(source_jp)
+    if not branch:
+        return False
+    for key in IMAGE_CLONE_FIELDS:
+        if key in source_jp:
+            jp_payload[key] = copy.deepcopy(source_jp.get(key))
+    jp_payload["image_branch"] = branch
+    return True
+
+
 def retain_test_failure_is_filled(jp_payload):
     if not isinstance(jp_payload, dict):
         return False

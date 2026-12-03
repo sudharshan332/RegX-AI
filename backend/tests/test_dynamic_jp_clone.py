@@ -22,8 +22,14 @@ from dynamic_jp_clone import (  # noqa: E402
     nutest_mainline_branch,
     pc_branch_search_query,
     pick_exact_branch_name,
+    preserve_source_image_fields,
     retain_test_failure_is_filled,
     resolve_clone_pc_branch,
+    upgrade_image_pc_base,
+    upgrade_pc_branch_name,
+    is_upgrade_clone,
+    name_has_upgrade,
+    source_image_branch,
     select_catalog_test,
     set_sut_branch,
 )
@@ -77,6 +83,138 @@ class TestPcBranchResolution(unittest.TestCase):
             "Ganges-7.6-stable-pc",
         )
         self.assertIsNone(pick_exact_branch_name(["ganges-7.6-stable-pc-extra"], "ganges-7.6-stable-pc"))
+
+
+class TestUpgradeCloneImagePc(unittest.TestCase):
+    def test_upgrade_keyword_is_case_insensitive(self):
+        self.assertTrue(name_has_upgrade("CDP_Upgrade_7.6"))
+        self.assertTrue(name_has_upgrade("cluster_UPGRADE_with_disk"))
+        self.assertFalse(name_has_upgrade("cdp.curator.goldsuite"))
+        self.assertFalse(name_has_upgrade(""))
+
+    def test_detects_upgrade_from_jp_or_testcase_or_reused_set(self):
+        jp = {"name": "cdp_upgrade_full", "image_branch": "ganges-7.6.1-stable"}
+        self.assertTrue(is_upgrade_clone(jp, []))
+        plain = {"name": "cdp_full_reg", "image_branch": "ganges-7.6.1-stable"}
+        self.assertFalse(is_upgrade_clone(plain, ["cdp.curator.test_gold"]))
+        self.assertTrue(is_upgrade_clone(
+            plain,
+            ["cdp.stargate.test_upgrade.UpgradeTest.test_cluster_upgrade"],
+        ))
+        self.assertTrue(is_upgrade_clone(
+            plain,
+            [],
+            [{"name": "cdp.stargate.test_upgrade.UpgradeTest.test_from_761"}],
+        ))
+        self.assertTrue(is_upgrade_clone(
+            plain,
+            [],
+            None,
+            ["LCM_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar"],
+        ))
+        self.assertEqual(
+            upgrade_image_pc_base(
+                plain, [], None, ["LCM_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar"]
+            ),
+            "ganges-7.6.1-stable",
+        )
+
+    def test_pc_base_is_image_branch_only_for_upgrade_with_image(self):
+        upgrade = {"name": "nos_upgrade_jp", "image_branch": " ganges-7.6.1-stable "}
+        self.assertEqual(source_image_branch(upgrade), "ganges-7.6.1-stable")
+        self.assertEqual(upgrade_image_pc_base(upgrade, []), "ganges-7.6.1-stable")
+        self.assertEqual(
+            pc_branch_search_query(upgrade_image_pc_base(upgrade, [])),
+            "ganges-7.6.1-stable-pc",
+        )
+        short = {"name": "upgrade_jp", "image_branch": "7.6.1"}
+        self.assertEqual(pc_branch_search_query(upgrade_image_pc_base(short, [])), "7.6.1-pc")
+        no_image = {"name": "upgrade_jp"}
+        self.assertEqual(upgrade_image_pc_base(no_image, []), "")
+        not_upgrade = {"name": "full_reg", "image_branch": "ganges-7.6.1-stable"}
+        self.assertEqual(upgrade_image_pc_base(not_upgrade, ["plain.test"]), "")
+
+    def test_preserve_image_and_leave_nos_as_target(self):
+        source = {
+            "name": "cdp_upgrade",
+            "image_branch": "ganges-7.6.1-stable",
+            "image_build_type": "release",
+            "image_build_selection": "By Latest Smoke Passed",
+            "image_commit": None,
+            "image_gbn": 12,
+            "git": {"branch": "ganges-7.5-stable", "repo": "main"},
+            "resource_manager_json": {
+                "PRISM_CENTRAL": {"build": {"branch": "ganges-7.5-stable-pc"}}
+            },
+        }
+        payload = {
+            "git": {"branch": "ganges-7.5-stable", "repo": "main"},
+            "image_branch": "should-be-replaced",
+            "resource_manager_json": {
+                "NOS_CLUSTER": {},
+                "PRISM_CENTRAL": {"build": {"branch": "ganges-7.5-stable-pc"}},
+            },
+        }
+        target = "ganges-7.7-stable"
+        apply_destination_nos(payload, target)
+        pc, missing = resolve_clone_pc_branch(
+            upgrade_image_pc_base(source, []),
+            ["ganges-7.6.1-stable-pc", "ganges-7.7-stable-pc"],
+        )
+        self.assertEqual(pc, "ganges-7.6.1-stable-pc")
+        self.assertIsNone(missing)
+        apply_destination_pc(payload, pc)
+        self.assertTrue(preserve_source_image_fields(payload, source))
+        self.assertEqual(payload["git"]["branch"], target)
+        self.assertEqual(payload["image_branch"], "ganges-7.6.1-stable")
+        self.assertEqual(payload["image_build_type"], "release")
+        self.assertEqual(payload["image_build_selection"], "By Latest Smoke Passed")
+        self.assertIsNone(payload["image_commit"])
+        self.assertEqual(payload["image_gbn"], 12)
+        self.assertEqual(
+            payload["resource_manager_json"]["PRISM_CENTRAL"]["build"]["branch"],
+            "ganges-7.6.1-stable-pc",
+        )
+
+    def test_missing_jita_hit_still_uses_image_plus_pc(self):
+        source = {"name": "upgrade_jp", "image_branch": "ganges-7.6.1-stable"}
+        payload = {
+            "git": {"branch": "old", "repo": "main"},
+            "image_branch": "old-image",
+            "resource_manager_json": {
+                "PRISM_CENTRAL": {"build": {"branch": "master"}}
+            },
+        }
+        image = upgrade_image_pc_base(
+            source, [], None, ["LCM_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar"]
+        )
+        pc = upgrade_pc_branch_name(image, ["ganges-7.7-stable-pc", "master"])
+        self.assertEqual(pc, "ganges-7.6.1-stable-pc")
+        apply_destination_nos(payload, "master")
+        apply_destination_pc(payload, pc)
+        preserve_source_image_fields(payload, source)
+        apply_latest_smoke_on_current_branches(payload)
+        apply_destination_pc(payload, pc)
+        preserve_source_image_fields(payload, source)
+        self.assertEqual(payload["git"]["branch"], "master")
+        self.assertEqual(payload["image_branch"], "ganges-7.6.1-stable")
+        self.assertEqual(
+            payload["resource_manager_json"]["PRISM_CENTRAL"]["build"]["branch"],
+            "ganges-7.6.1-stable-pc",
+        )
+
+    def test_jita_casing_is_kept_when_present(self):
+        pc = upgrade_pc_branch_name(
+            "ganges-7.6.1-stable",
+            ["Ganges-7.6.1-stable-pc"],
+        )
+        self.assertEqual(pc, "Ganges-7.6.1-stable-pc")
+
+    def test_preserve_is_noop_without_image_branch(self):
+        payload = {"image_branch": "keep-me", "git": {"branch": "target"}}
+        self.assertFalse(preserve_source_image_fields(payload, {"name": "upgrade_jp"}))
+        self.assertEqual(payload["image_branch"], "keep-me")
+        self.assertEqual(payload["git"]["branch"], "target")
 
 
 class TestBuildType(unittest.TestCase):

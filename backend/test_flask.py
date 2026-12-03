@@ -164,9 +164,13 @@ from dynamic_jp_clone import (
     is_master_branch,
     nutest_mainline_branch,
     pc_branch_search_query,
+    preserve_source_image_fields,
     resolve_clone_pc_branch,
     restore_clone_service,
     set_sut_branch,
+    source_image_branch,
+    upgrade_image_pc_base,
+    upgrade_pc_branch_name,
 )
 from user_keys import (
     get_user_key,
@@ -16736,6 +16740,7 @@ def dynamic_jp_create():
         version_to = (req_data.get("version_to") or "").strip()
         clone_to_branch = (req_data.get("clone_to_branch") or "").strip()
         pc_branch_unresolved = None
+        upgrade_image_branch = ""
 
         # Clone-to: NOS/TCMS use the destination AOS branch. NuTest uses the
         # release mainline (7.6.0.6 → ganges-7.6-stable; master → master).
@@ -17081,6 +17086,42 @@ def dynamic_jp_create():
             except (requests.exceptions.RequestException, ValueError) as e:
                 ts_fetch_warning = f"Error fetching source test set: {e}. Proceeding without test_args copy."
                 logger.warning(ts_fetch_warning)
+
+        # Upgrade clones keep the source resource-section image branch and point
+        # Prism Central at {image_branch}-pc. NOS stays the clone target.
+        # The test set name counts even when the test set is copied, not reused.
+        if not create_fresh and isinstance(source_jp, dict):
+            source_tests = source_ts.get("tests") if isinstance(source_ts, dict) else None
+            extra_names = []
+            if isinstance(source_ts, dict) and source_ts.get("name"):
+                extra_names.append(source_ts.get("name"))
+            if source_testset_name:
+                extra_names.append(source_testset_name)
+            upgrade_image_branch = upgrade_image_pc_base(
+                source_jp, testcase_names, source_tests, extra_names
+            )
+            logger.info(
+                "[create] Upgrade check: jp=%r test_set=%r image_branch=%r pc_base=%r",
+                source_jp.get("name"),
+                (source_ts.get("name") if isinstance(source_ts, dict) else None),
+                source_image_branch(source_jp) or None,
+                upgrade_image_branch or None,
+            )
+        if upgrade_image_branch:
+            pc_query = pc_branch_search_query(upgrade_image_branch)
+            try:
+                pc_hits = _search_jita_branch_names(pc_query) if pc_query else []
+            except requests.exceptions.RequestException as e:
+                logger.warning(
+                    f"[create] Upgrade PC branch search failed for {pc_query!r}: {e}"
+                )
+                pc_hits = []
+            pc_branch = upgrade_pc_branch_name(upgrade_image_branch, pc_hits)
+            pc_branch_unresolved = None
+            logger.info(
+                f"[create] Upgrade clone: image_branch={upgrade_image_branch!r} "
+                f"→ PC {pc_branch!r} (NOS target stays {nos_branch!r})"
+            )
 
         linked_ts_id_for_reuse = None
         reuse_ts_display_name = None
@@ -17746,9 +17787,27 @@ def dynamic_jp_create():
                 f"[create] Overrode destination branches: nos={nos_branch}, pc={pc_branch}"
             )
 
+        if upgrade_image_branch and not create_fresh:
+            preserve_source_image_fields(new_jp_payload, source_jp)
+            logger.info(
+                f"[create] Upgrade clone kept source image_branch={upgrade_image_branch!r}"
+            )
+
         if use_latest_commit and not create_fresh:
             apply_latest_smoke_on_current_branches(new_jp_payload)
             logger.info("[create] Clone mode — applied Latest Smoke Passed on current destination branches")
+
+        # Latest-smoke rewrites PC from whatever is already on the payload.
+        # Put the image-based PC back so it cannot fall through to the NOS target.
+        if upgrade_image_branch and not create_fresh and (pc_branch or "").strip():
+            apply_destination_pc(
+                new_jp_payload,
+                pc_branch,
+                pc_tag=pc_tag,
+                pc_update_type=pc_update_type,
+                pc_commit_id=pc_commit_id,
+            )
+            preserve_source_image_fields(new_jp_payload, source_jp)
 
         def _reapply_clone_retain(jp):
             """Always set TEST_FAILURE retain; DCE unless Retain Setup is on.
