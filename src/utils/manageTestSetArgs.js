@@ -8,6 +8,7 @@
  * are not shown or copied.
  *
  * Checkbox edits update a key only where it already exists on that TS.
+ * Delete selected removes a checked key only where it already exists.
  * New keys are added only via Add New Test/Framework Arg.
  */
 
@@ -102,15 +103,20 @@ export function extractCanonicalArgs(row, kind) {
   return merged;
 }
 
-export function patchArgMap(original, edits, newArgs) {
+export function patchArgMap(original, edits, newArgs, removeKeys) {
   const src = original && typeof original === 'object' && !Array.isArray(original) ? original : {};
   const originalKeys = new Set(Object.keys(src));
+  const drop = new Set(removeKeys || []);
   const out = { ...src };
+  drop.forEach((k) => {
+    if (originalKeys.has(k)) delete out[k];
+  });
   Object.entries(edits || {}).forEach(([k, v]) => {
+    if (drop.has(k)) return;
     if (originalKeys.has(k)) out[k] = normalizeArgValue(v);
   });
   (newArgs || []).forEach((arg) => {
-    if (!arg?.key) return;
+    if (!arg?.key || drop.has(arg.key)) return;
     if (originalKeys.has(arg.key) && !arg.overwrite_existing) return;
     out[arg.key] = normalizeArgValue(arg.value);
   });
@@ -125,7 +131,7 @@ function fieldHasKeys(row, fieldName) {
   return Object.keys(parseArgsObject(row?.[fieldName])).length > 0;
 }
 
-function applyCategory(row, fields, edits, newArgs, canonicalNames, primaryName, updates) {
+function applyCategory(row, fields, edits, newArgs, removeKeys, canonicalNames, primaryName, updates) {
   const primaryHasKeys = fieldHasKeys(row, primaryName);
   const fieldsWithKeys = fields.filter((f) => fieldHasKeys(row, f.name));
   let targets;
@@ -139,9 +145,21 @@ function applyCategory(row, fields, edits, newArgs, canonicalNames, primaryName,
     targets = [];
   }
 
+  const drop = new Set(removeKeys || []);
+  if (drop.size > 0) {
+    const seen = new Set(targets.map((f) => f.name));
+    fields.forEach((field) => {
+      if (seen.has(field.name)) return;
+      const parsed = parseArgsObject(row[field.name]);
+      if ([...drop].some((k) => Object.prototype.hasOwnProperty.call(parsed, k))) {
+        targets.push(field);
+      }
+    });
+  }
+
   targets.forEach((field) => {
     const original = parseArgsObject(row[field.name]);
-    const patched = patchArgMap(original, edits, newArgs);
+    const patched = patchArgMap(original, edits, newArgs, removeKeys);
     if (argMapsEqual(original, patched)) return;
     updates[field.name] = serializeField(patched, field.kind);
   });
@@ -160,6 +178,7 @@ export function buildTsUpdates(row, payload) {
     FRAMEWORK_ARG_FIELDS,
     payload.edit_framework_args || {},
     newFw,
+    payload.delete_framework_args || [],
     CANONICAL_NEW.framework,
     PRIMARY_FIELD.framework,
     updates
@@ -169,6 +188,7 @@ export function buildTsUpdates(row, payload) {
     TEST_ARG_FIELDS,
     payload.edit_test_args || {},
     newTest,
+    payload.delete_test_args || [],
     CANONICAL_NEW.test,
     PRIMARY_FIELD.test,
     updates

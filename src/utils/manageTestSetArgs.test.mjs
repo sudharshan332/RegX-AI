@@ -167,6 +167,27 @@ assert(mixedOut.args_map.onlyA === 'aa', 'non-empty edit on existing key');
 assert(!Object.prototype.hasOwnProperty.call(mixedOut.args_map, 'onlyB'), 'edit does not add missing key among many');
 assert(mixedOut.args_map.added === 'last', 'duplicate Add New rows: last value wins');
 
+const deletePayload = {
+  edit_framework_args: {},
+  edit_test_args: {},
+  new_arguments: [],
+  delete_test_args: ['shared'],
+};
+const deletedA = buildTsUpdates({ args_map: { shared: '1', keep: 'k' } }, deletePayload);
+const deletedB = buildTsUpdates({ args_map: { shared: '9' } }, deletePayload);
+const deletedC = buildTsUpdates({ args_map: { other: 'x' } }, deletePayload);
+assert(!Object.prototype.hasOwnProperty.call(deletedA.args_map, 'shared') && deletedA.args_map.keep === 'k', 'delete removes key on first TS and keeps the rest');
+assert(!Object.prototype.hasOwnProperty.call(deletedB.args_map, 'shared') && Object.keys(deletedB.args_map).length === 0, 'delete removes key on second TS');
+assert(JSON.stringify(deletedC) === '{}', 'delete is a no-op when the key is absent');
+
+const dualWritten = buildTsUpdates(
+  { args_map: { new_flag: '1' }, test_args: '{"new_flag":"1","keep":"k"}' },
+  { edit_framework_args: {}, edit_test_args: {}, new_arguments: [], delete_test_args: ['new_flag'] }
+);
+assert(!Object.prototype.hasOwnProperty.call(dualWritten.args_map, 'new_flag'), 'delete removes a newly added key from args_map');
+assert(!Object.prototype.hasOwnProperty.call(JSON.parse(dualWritten.test_args), 'new_flag'), 'delete removes the same key from the test_args copy');
+assert(JSON.parse(dualWritten.test_args).keep === 'k', 'delete leaves other keys in the string copy');
+
 if (failed) {
   console.error(`\n${failed} test(s) failed`);
   process.exit(1);

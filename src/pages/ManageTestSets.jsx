@@ -417,6 +417,46 @@ export default function ManageTestSets({ embedded = false }) {
     return [...newFrameworkArgs, ...newTestArgs].some((r) => (r.key || '').trim());
   }, [selectedArgEdits, newFrameworkArgs, newTestArgs]);
 
+  const checkedDeleteLists = () => {
+    const deleteFramework = [];
+    const deleteTest = [];
+    Object.keys(selectedArgEdits).forEach((id) => {
+      const sep = id.indexOf(':');
+      const category = sep >= 0 ? id.slice(0, sep) : '';
+      const key = sep >= 0 ? id.slice(sep + 1) : '';
+      if (!key) return;
+      if (category === 'framework') deleteFramework.push(key);
+      if (category === 'test') deleteTest.push(key);
+    });
+    return { deleteFramework, deleteTest };
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedCount === 0) {
+      setErrorMsg('Select at least one test set');
+      return;
+    }
+    const { deleteFramework, deleteTest } = checkedDeleteLists();
+    if (deleteFramework.length + deleteTest.length === 0) {
+      setErrorMsg('Check at least one existing argument to delete');
+      return;
+    }
+    const keys = [...deleteFramework, ...deleteTest];
+    const keyLines = keys.map((k) => `• ${k}`).join('\n');
+    const ok = window.confirm(
+      `Delete ${keys.length} selected argument${keys.length === 1 ? '' : 's'} from every selected test set that has them?\n\n${keyLines}\n\n${selectedCount} test set(s) are selected. Test sets that do not have a key are left unchanged.`
+    );
+    if (!ok) return;
+    await runApply({
+      ts_ids: [...selectedIds],
+      edit_framework_args: {},
+      edit_test_args: {},
+      new_arguments: [],
+      delete_framework_args: deleteFramework,
+      delete_test_args: deleteTest,
+    });
+  };
+
   const handleApply = async () => {
     if (selectedCount === 0) {
       setErrorMsg('Select at least one test set');
@@ -439,13 +479,16 @@ export default function ManageTestSets({ embedded = false }) {
       ? `\n\nThis will overwrite differing values for: ${overwriteKeys.join(', ')}`
       : '';
     if (!window.confirm(`Go ahead and apply changes to ${selectedCount} selected test set(s)?${overwriteNote}`)) return;
+    await runApply(buildPayload());
+  };
+
+  const runApply = async (payload) => {
     setApplying(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     setApplyResult(null);
     try {
-      const payload = buildPayload();
-      const ids = [...selectedIds];
+      const ids = payload.ts_ids?.length ? payload.ts_ids : [...selectedIds];
       const fetchedRows = [];
       const chunkSize = 8;
       const reqTimeout = { timeout: 90000 };
@@ -485,6 +528,8 @@ export default function ManageTestSets({ embedded = false }) {
               Object.prototype.hasOwnProperty.call(currentTest, k)
             ))
           );
+          const hadDelete = (payload.delete_framework_args || []).length > 0
+            || (payload.delete_test_args || []).length > 0;
           const hadNewArg = (payload.new_arguments || []).length > 0;
           return {
             ts_id: tsId,
@@ -495,7 +540,9 @@ export default function ManageTestSets({ embedded = false }) {
               ? 'Skipped — already up to date.'
               : hadNewArg
                 ? 'Skipped — new key already exists (enable Overwrite to replace).'
-                : 'Skipped — none of the edited keys exist on this test set.',
+                : hadDelete
+                  ? 'Skipped — none of the deleted keys exist on this test set.'
+                  : 'Skipped — none of the edited keys exist on this test set.',
           };
         }
 
@@ -546,6 +593,10 @@ export default function ManageTestSets({ embedded = false }) {
         const skipNote = skippedCount > 0 ? ` ${skippedCount} skipped (key not present).` : '';
         setSuccessMsg(`Updated ${updatedCount} test set(s) successfully.${skipNote}`);
       }
+      if (updatedCount > 0 && failedCount === 0 && (payload.new_arguments || []).length > 0) {
+        setNewFrameworkArgs([newArgRow()]);
+        setNewTestArgs([newArgRow()]);
+      }
       await inspectSelected(ids, null, { keepApplyResult: true });
     } catch (err) {
       setErrorMsg(`Apply failed: ${getErrorMessage(err)}`);
@@ -561,12 +612,14 @@ export default function ManageTestSets({ embedded = false }) {
         className="djp-section"
         style={{ marginTop: 10, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}
       >
-        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700, color: '#0f172a' }}>{title}</h3>
-        {hasConflicts && (
-          <p style={{ color: '#b45309', fontSize: 12, margin: '0 0 10px' }}>
-            Comma-separated values differ across the selected test sets. Checking a key and applying overwrites it on every selected test set that already has the key.
-          </p>
-        )}
+        <h3
+          style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700, color: '#0f172a', cursor: category === 'test' && hasConflicts ? 'help' : undefined }}
+          title={category === 'test' && hasConflicts
+            ? 'Comma-separated values differ across the selected test sets. Checking a key and applying overwrites it on every selected test set that already has the key.'
+            : undefined}
+        >
+          {title}
+        </h3>
         {rows.length === 0 ? (
           <p style={{ color: '#64748b', fontSize: 13 }}>No arguments found.</p>
         ) : (
@@ -609,7 +662,7 @@ export default function ManageTestSets({ embedded = false }) {
   const renderNewArgRows = (title, category, rows) => (
     <div
       className="djp-section"
-      style={{ marginTop: 12, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}
+      style={{ marginTop: 0, background: 'transparent' }}
     >
       <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: '#0f172a' }}>{title}</h3>
       <div style={{ display: 'grid', gap: 8 }}>
@@ -666,7 +719,7 @@ export default function ManageTestSets({ embedded = false }) {
     <>
       {headerBlock}
       <div className="djp-section" style={{ border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
-        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Step 1: Search Test Sets</h3>
+        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Search Test Sets</h3>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 360px' }}>
             <label className="djp-label">Query</label>
@@ -697,7 +750,7 @@ export default function ManageTestSets({ embedded = false }) {
       {searched && (
         <div className="djp-section" style={{ border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Step 2: Select Test Sets ({searchResults.length})</h3>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Select Test Sets ({searchResults.length})</h3>
             {searchResults.length > 0 && (
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
                 <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} />
@@ -761,35 +814,50 @@ export default function ManageTestSets({ embedded = false }) {
         </div>
       )}
 
+      {(commonLoaded || selectedCount > 0) && Object.keys(selectedArgEdits).length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+          <button
+            type="button"
+            className="djp-btn djp-btn-danger"
+            onClick={handleDeleteSelected}
+            disabled={applying || selectedCount === 0}
+            title="Remove the checked arguments from every selected test set that has them"
+          >
+            Delete selected
+          </button>
+        </div>
+      )}
+
       {(commonLoaded || selectedCount > 0) && (
         <div className="djp-two-col" style={{ marginTop: 14 }}>
           <div>
-            <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-              LEFT COLUMN: TEST ARGUMENTS
-            </div>
             {renderExistingArgRows('Existing Test Arguments (union across selected TS)', 'test', commonTestArgs)}
-            {renderNewArgRows('Add New Test Arguments', 'test', newTestArgs)}
           </div>
           <div>
-            <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-              RIGHT COLUMN: FRAMEWORK ARGUMENTS
-            </div>
             {renderExistingArgRows('Existing Framework Arguments (union across selected TS)', 'framework', commonFrameworkArgs)}
-            {renderNewArgRows('Add New Framework Arguments', 'framework', newFrameworkArgs)}
+          </div>
+        </div>
+      )}
+
+      {(commonLoaded || selectedCount > 0) && (
+        <div className="djp-section" style={{ marginTop: 14, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
+          <div className="djp-two-col">
+            <div>
+              {renderNewArgRows('Add New Test Arguments', 'test', newTestArgs)}
+            </div>
+            <div>
+              {renderNewArgRows('Add New Framework Arguments', 'framework', newFrameworkArgs)}
+            </div>
           </div>
         </div>
       )}
 
       {(commonLoaded || selectedCount > 0) && (
         <div className="djp-section" style={{ marginTop: 16, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Step 4: Apply Changes</h3>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
             <button className="djp-btn djp-btn-danger" onClick={handleApply} disabled={applying || selectedCount === 0 || !hasEdits}>
               {applying ? 'Applying...' : 'Apply Changes'}
             </button>
-            <span style={{ fontSize: 12, color: '#64748b', alignSelf: 'center' }}>
-              Listing uses JITA Test Args / Test Framework Options (fresh GET per test set). Checking a key never copies it onto another test set. Editing a comma-separated (differing) value overwrites it on selected test sets that already have the key. Use Add New to introduce a key.
-            </span>
           </div>
 
           {applyResult?.results?.length > 0 && (
