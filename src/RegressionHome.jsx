@@ -208,55 +208,6 @@ const RISK_COLORS = {
   Low: { bg: "#dcfce7", color: "#166534" },
 };
 
-// Pie chart of bug-type totals. Hover a slice for its ticket count.
-function BugPie({ segments, total, size = 150 }) {
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 2;
-  const active = segments.filter((s) => s.value > 0);
-  const pointOnCircle = (deg) => {
-    const rad = ((deg - 90) * Math.PI) / 180;
-    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
-  };
-  let angle = 0;
-  return (
-    <div className="rh-bug-pie" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Bug type distribution">
-        {total === 0 && <circle cx={cx} cy={cy} r={r} fill="#eef2f7" />}
-        {active.length === 1 && (
-          <circle cx={cx} cy={cy} r={r} fill={active[0].color} className="rh-bug-pie-slice">
-            <title>{`${active[0].label} ${active[0].value} (100%)`}</title>
-          </circle>
-        )}
-        {active.length > 1 &&
-          active.map((s) => {
-            const pct = s.value / total;
-            const sweep = pct * 360;
-            const start = angle;
-            const end = angle + sweep;
-            angle = end;
-            const [x1, y1] = pointOnCircle(start);
-            const [x2, y2] = pointOnCircle(end);
-            const largeArc = sweep > 180 ? 1 : 0;
-            const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-            return (
-              <path
-                key={s.label}
-                d={d}
-                fill={s.color}
-                stroke="#fff"
-                strokeWidth="1"
-                className="rh-bug-pie-slice"
-              >
-                <title>{`${s.label} (${Math.round(pct * 100)}%)`}</title>
-              </path>
-            );
-          })}
-      </svg>
-    </div>
-  );
-}
-
 // Load tag from localStorage or use default
 const getStoredTag = () => {
   const stored = localStorage.getItem("regressionDashboardTag");
@@ -3094,28 +3045,20 @@ export default function RegressionHome() {
 
       {/* Triage Count Section */}
       {advancedOptions.triageCount && (
-        <div style={{ marginTop: "40px", padding: "20px", background: "#f8f9fa", borderRadius: "8px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "15px" }}>
-            <h3 style={{ marginTop: 0, marginBottom: 0, color: "#333" }}>Triage Count by Regression Owner</h3>
+        <div className="rh-report-panel rh-triage-panel" style={{ marginTop: "16px" }}>
+          <div className="rh-report-header">
+            <h3 className="rh-report-title">Triage Count by Regression Owner</h3>
             <button
               type="button"
+              className="rh-report-btn"
               onClick={handleRefreshOwnerTriageSection}
               disabled={loadingOwnerReport || loadingTriage}
-              style={{
-                padding: "7px 12px",
-                fontSize: "12px",
-                border: "1px solid #cbd5e1",
-                borderRadius: "6px",
-                background: (loadingOwnerReport || loadingTriage) ? "#e2e8f0" : "#ffffff",
-                color: "#1e293b",
-                cursor: (loadingOwnerReport || loadingTriage) ? "not-allowed" : "pointer",
-                fontWeight: 600
-              }}
               title="Refresh owner triage report and triage count"
             >
               {loadingOwnerReport || loadingTriage ? "Refreshing..." : "Refresh"}
             </button>
           </div>
+          <div className="rh-report-body">
 
           {ownerReportError && (
             <div style={{ color: "#dc3545", marginBottom: "12px", fontSize: "13px" }}>
@@ -3124,40 +3067,37 @@ export default function RegressionHome() {
           )}
 
           {/* Notebook-schema owner table — 1-Click moves to top-right in Phase 4 */}
-          <div style={{ marginBottom: "20px" }}>
-            <h4 style={{ marginBottom: "10px" }}>Owner status breakdown (Failed / Skipped / Warning / Killed)</h4>
+          <div style={{ marginBottom: "12px" }}>
+            <h4 style={{ margin: "0 0 8px", fontWeight: 800, color: "#0f172a" }}>Owner status breakdown (Failed / Skipped / Warning / Killed)</h4>
             {loadingOwnerReport && !ownerReportRows ? (
               <div style={{ color: "#666", fontStyle: "italic" }}>
                 Loading owner triage report…
               </div>
             ) : ownerReportRows && ownerReportRows.length > 0 ? (
-              <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "15px", background: "#fff" }}>
+              <table className="rh-status-table">
                 <thead>
-                  <tr style={{ background: "#e9ecef" }}>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "left" }}>Regression owner</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Total Triages</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Untriaged</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Failed</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Skipped</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Warning</th>
-                    <th style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>Killed</th>
+                  <tr>
+                    <th>Regression owner</th>
+                    <th>Total Triages</th>
+                    <th>Untriaged</th>
+                    <th>Failed</th>
+                    <th>Skipped</th>
+                    <th>Warning</th>
+                    <th>Killed</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ownerReportRows.map((r) => (
                     <tr key={r.Regression_owner}>
-                      <td style={{ padding: "8px", border: "1px solid #ddd" }}>{r.Regression_owner}</td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{r.Total}</td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center", color: "#dc3545", fontWeight: 600 }}>
-                        {r["Total untriaged"]}
-                      </td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{r.Failed}</td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{r.Skipped}</td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{r.Warning}</td>
-                      <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{r.Killed}</td>
+                      <td>{r.Regression_owner}</td>
+                      <td>{r.Total}</td>
+                      <td className="rh-status-untriaged">{r["Total untriaged"]}</td>
+                      <td>{r.Failed}</td>
+                      <td>{r.Skipped}</td>
+                      <td>{r.Warning}</td>
+                      <td>{r.Killed}</td>
                     </tr>
                   ))}
-                  {/* Totals Row */}
                   {ownerReportRows.length > 0 && (() => {
                     const totals = ownerReportRows.reduce((acc, r) => ({
                       total: acc.total + (r.Total || 0),
@@ -3167,18 +3107,16 @@ export default function RegressionHome() {
                       warning: acc.warning + (r.Warning || 0),
                       killed: acc.killed + (r.Killed || 0),
                     }), { total: 0, untriaged: 0, failed: 0, skipped: 0, warning: 0, killed: 0 });
-                    
+
                     return (
-                      <tr style={{ backgroundColor: "#e9ecef", fontWeight: "bold", borderTop: "2px solid #495057" }}>
-                        <td style={{ padding: "8px", border: "1px solid #ddd" }}>TOTAL</td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{totals.total}</td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center", color: "#dc3545" }}>
-                          {totals.untriaged}
-                        </td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{totals.failed}</td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{totals.skipped}</td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{totals.warning}</td>
-                        <td style={{ padding: "8px", border: "1px solid #ddd", textAlign: "center" }}>{totals.killed}</td>
+                      <tr className="rh-status-total">
+                        <td>Total</td>
+                        <td>{totals.total}</td>
+                        <td className="rh-status-untriaged">{totals.untriaged}</td>
+                        <td>{totals.failed}</td>
+                        <td>{totals.skipped}</td>
+                        <td>{totals.warning}</td>
+                        <td>{totals.killed}</td>
                       </tr>
                     );
                   })()}
@@ -3208,20 +3146,12 @@ export default function RegressionHome() {
                         <h4 style={{ margin: 0 }}>Bulk Issues (tickets with &gt;5 testcases):</h4>
                         {(!triageCount.bulk_issues_with_qi || Object.keys(triageCount.bulk_issues_with_qi).length === 0) && (
                           <button
+                            type="button"
+                            className="rh-report-btn"
                             onClick={async () => {
                               await fetchBulkIssuesQi();
                             }}
                             disabled={loadingBulkQi}
-                            style={{
-                              padding: "6px 12px",
-                              background: loadingBulkQi ? "#6c757d" : "#007bff",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "4px",
-                              cursor: loadingBulkQi ? "not-allowed" : "pointer",
-                              fontSize: "12px",
-                              fontWeight: "500"
-                            }}
                           >
                             {loadingBulkQi ? "Loading QI Impact..." : "Load QI Impact"}
                           </button>
@@ -3431,159 +3361,148 @@ export default function RegressionHome() {
                       });
                     });
                     const totalBugs = seenTickets.size;
-                    const classifiedTotal = bugOrder.reduce((n, label) => n + (bugTotals[label] || 0), 0);
                     const otherTip = Object.keys(otherIssueTypes).length
                       ? "Other = non-bug Jira issue types: " +
                         Object.entries(otherIssueTypes).map(([k, v]) => `${k} (${v})`).join(", ")
                       : "Other = Jira issue types that are neither a bug nor a test issue";
                     const openBugType = (label) => openTickets(bugTickets[label] || []);
-                    const donutSegments = bugOrder
-                      .map((label) => ({ label, value: bugTotals[label] || 0, color: BUG_TYPE_COLORS[label] }))
-                      .filter((s) => s.value > 0);
                     return (
                     <div style={{ marginTop: "20px" }}>
                       <div className="rh-bug-summary">
-                        <div className="rh-bug-summary-legend">
-                          <ul className="rh-bug-summary-list">
-                            {loadingJiraDetails && Object.values(bugTotals).every((n) => n === 0) && (
-                              <li className="rh-bug-summary-item" style={{ cursor: "default" }}>
-                                <span className="rh-bug-summary-name">Loading bug types…</span>
-                              </li>
-                            )}
+                        <div className="rh-bug-summary-lead">
+                          <div className="rh-bug-summary-title">Bugs Overview</div>
+                          <div className="rh-bug-summary-total">Total: {totalBugs}</div>
+                        </div>
+                        <div className="rh-hbar" role="img" aria-label="Product and test bug counts">
+                          {["Product Bug", "Test Bug"].map((label) => {
+                            const value = bugTotals[label] || 0;
+                            const max = Math.max(bugTotals["Product Bug"] || 0, bugTotals["Test Bug"] || 0, 1);
+                            return (
+                              <div className="rh-hbar-row" key={label}>
+                                <span className="rh-hbar-name">{label}</span>
+                                <span className="rh-hbar-track">
+                                  <span
+                                    className="rh-hbar-fill"
+                                    style={{ width: `${(value / max) * 100}%`, minWidth: value ? 4 : 0, background: BUG_TYPE_COLORS[label] }}
+                                    title={`${label}: ${value}`}
+                                  />
+                                </span>
+                                <span className="rh-hbar-value">{value}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="rh-bug-chips">
+                          {loadingJiraDetails && Object.values(bugTotals).every((n) => n === 0) && (
+                            <span className="rh-bug-summary-loading">Loading bug types…</span>
+                          )}
+                          {bugOrder.map((label) => {
+                            if (!bugTotals[label] || !ageLabels.includes(label)) return null;
+                            const showAge = true;
+                            const newTickets = bugAgeTickets[label]?.new || [];
+                            const oldTickets = bugAgeTickets[label]?.old || [];
+                            const newCount = newTickets.length;
+                            const oldCount = oldTickets.length;
+                            return (
+                              <div key={label} className="rh-bug-chip rh-bug-chip-stacked">
+                                <button
+                                  type="button"
+                                  className="rh-bug-chip-main"
+                                  onClick={() => openBugType(label)}
+                                  title={label === "Other" ? otherTip : `Open ${bugTotals[label]} ${label} ticket(s) in Jira`}
+                                >
+                                  <span className="rh-bug-swatch" style={{ background: BUG_TYPE_COLORS[label] }} />
+                                  <span className={showAge ? "rh-bug-label rh-bug-label-lg" : "rh-bug-label"}>{label}</span>
+                                  {label === "Other" && <span className="rh-bug-summary-info" title={otherTip}>?</span>}
+                                  <span className="rh-bug-count">{bugTotals[label]}</span>
+                                </button>
+                                {showAge && (
+                                  <span className="rh-bug-chip-age">
+                                    <button
+                                      type="button"
+                                      onClick={() => openTickets(oldTickets)}
+                                      disabled={!oldCount}
+                                      title={oldCount ? `Open ${oldCount} old ${label} ticket(s)` : "No old tickets"}
+                                    >
+                                      <span className="rh-bug-age-name">Old</span> {oldCount}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openTickets(newTickets)}
+                                      disabled={!newCount}
+                                      title={newCount ? `Open ${newCount} new ${label} ticket(s)` : "No new tickets"}
+                                    >
+                                      <span className="rh-bug-age-name">New</span> {newCount}
+                                    </button>
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <div className="rh-bug-chip-rest">
                             {bugOrder.map((label) => {
-                              if (!bugTotals[label]) return null;
-                              const showAge = ageLabels.includes(label);
-                              const newTickets = bugAgeTickets[label]?.new || [];
-                              const oldTickets = bugAgeTickets[label]?.old || [];
-                              const newCount = newTickets.length;
-                              const oldCount = oldTickets.length;
+                              if (!bugTotals[label] || ageLabels.includes(label)) return null;
                               return (
-                                <li key={label} className="rh-bug-summary-group">
+                                <div key={label} className="rh-bug-chip">
                                   <button
                                     type="button"
-                                    className="rh-bug-summary-item"
+                                    className="rh-bug-chip-main"
                                     onClick={() => openBugType(label)}
                                     title={label === "Other" ? otherTip : `Open ${bugTotals[label]} ${label} ticket(s) in Jira`}
                                   >
-                                    <span className="rh-bug-summary-name">
-                                      <span className="rh-bug-swatch" style={{ background: BUG_TYPE_COLORS[label] }} />
-                                      {label}
-                                      {label === "Other" && <span className="rh-bug-summary-info">?</span>}
-                                    </span>
+                                    <span className="rh-bug-swatch" style={{ background: BUG_TYPE_COLORS[label] }} />
+                                    <span className="rh-bug-label">{label}</span>
+                                    {label === "Other" && <span className="rh-bug-summary-info" title={otherTip}>?</span>}
                                     <span className="rh-bug-count">{bugTotals[label]}</span>
                                   </button>
-                                  {showAge && (
-                                    <ul className="rh-bug-sub-bullets">
-                                      <li>
-                                        <button
-                                          type="button"
-                                          onClick={() => openTickets(oldTickets)}
-                                          disabled={!oldCount}
-                                          title={oldCount ? `Open ${oldCount} old ${label} ticket(s)` : "No old tickets"}
-                                        >
-                                          Old - {oldCount}
-                                        </button>
-                                      </li>
-                                      <li>
-                                        <button
-                                          type="button"
-                                          onClick={() => openTickets(newTickets)}
-                                          disabled={!newCount}
-                                          title={newCount ? `Open ${newCount} new ${label} ticket(s)` : "No new tickets"}
-                                        >
-                                          New - {newCount}
-                                        </button>
-                                      </li>
-                                    </ul>
-                                  )}
-                                </li>
+                                </div>
                               );
                             })}
-                          </ul>
-                        </div>
-                        <div className="rh-bug-summary-chart">
-                          <div className="rh-bug-summary-title">Bugs Overview</div>
-                          <div className="rh-bug-summary-total">Total: {totalBugs}</div>
-                          <BugPie segments={donutSegments} total={classifiedTotal} />
+                          </div>
                         </div>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                        <h4 style={{ margin: 0 }}>
-                          Owner-wise Jira Ticket Breakdown:
+                      <div className="rh-report-header rh-owner-section-head">
+                        <div className="rh-report-title-block">
+                          <h4 className="rh-report-title">Owner-wise Jira Ticket Breakdown</h4>
                           {loadingJiraDetails && (
-                            <span style={{ fontSize: "11px", color: "#6c757d", fontWeight: "normal", marginLeft: "10px" }}>
-                              Loading JIRA details...
-                            </span>
+                            <p className="rh-report-subtitle">Loading JIRA details...</p>
                           )}
                           {jiraDetailsError && !loadingJiraDetails && (
-                            <span style={{ fontSize: "11px", color: "#b91c1c", fontWeight: "normal", marginLeft: "10px" }}>
-                              {jiraDetailsError}
-                            </span>
+                            <p className="rh-report-subtitle" style={{ color: "#b91c1c" }}>{jiraDetailsError}</p>
                           )}
-                        </h4>
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                        </div>
+                        <div className="rh-report-actions">
                           {(!triageCount.ticket_qi_map || Object.keys(triageCount.ticket_qi_map).length === 0) && (
                             <button
+                              type="button"
+                              className="rh-report-btn"
                               onClick={fetchBulkIssuesQi}
                               disabled={loadingBulkQi}
-                              style={{
-                                padding: "7px 14px",
-                                background: loadingBulkQi ? "#6c757d" : "#007bff",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: loadingBulkQi ? "not-allowed" : "pointer",
-                                fontSize: "12px",
-                                fontWeight: "600"
-                              }}
                             >
                               {loadingBulkQi ? "Loading QI Impact..." : "Load QI Impact"}
                             </button>
                           )}
                           <button
+                            type="button"
+                            className="rh-report-btn"
                             onClick={fetchOwnerJiraDetails}
                             disabled={loadingJiraDetails}
-                            style={{
-                              padding: "7px 14px",
-                              background: loadingJiraDetails ? "#6c757d" : "linear-gradient(135deg, #36d1dc 0%, #5b86e5 100%)",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: loadingJiraDetails ? "not-allowed" : "pointer",
-                              fontSize: "12px",
-                              fontWeight: "600"
-                            }}
                           >
                             {loadingJiraDetails ? "Fetching..." : Object.keys(ownerJiraDetails).length > 0 ? "Refresh Status" : "Load Status & Type"}
                           </button>
                           <button
+                            type="button"
+                            className="rh-report-btn"
                             onClick={fetchOwnerTicketsAiAnalysis}
                             disabled={loadingOwnerAi}
-                            style={{
-                              padding: "7px 14px",
-                              background: loadingOwnerAi ? "#6c757d" : "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: loadingOwnerAi ? "not-allowed" : "pointer",
-                              fontSize: "12px",
-                              fontWeight: "600"
-                            }}
                           >
                             {loadingOwnerAi ? "Analyzing..." : "Load AI Analysis"}
                           </button>
                           {ownerTicketsAiAnalysis && !loadingOwnerAi && (
                             <button
+                              type="button"
+                              className="rh-report-btn"
                               onClick={() => setOwnerTicketsAiAnalysis(null)}
-                              style={{
-                                padding: "5px 9px",
-                                background: "#dc3545",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "4px",
-                                cursor: "pointer",
-                                fontSize: "11px"
-                              }}
                             >
                               Clear
                             </button>
@@ -3602,10 +3521,14 @@ export default function RegressionHome() {
                           // Per-owner bug-type tallies for the tile header badges.
                           let ownerProductBugs = 0;
                           let ownerTestBugs = 0;
+                          let ownerClosed = 0;
                           ticketEntries.forEach(([t]) => {
-                            const bt = bugTypeOf(ownerJiraDetails[t]);
+                            const info = ownerJiraDetails[t];
+                            const bt = bugTypeOf(info);
                             if (bt === "Product Bug") ownerProductBugs += 1;
                             else if (bt === "Test Bug") ownerTestBugs += 1;
+                            const st = info?.status;
+                            if (st === "Closed" || st === "Resolved") ownerClosed += 1;
                           });
                           const statusStyle = (status) => ({
                             background: status === "Closed" || status === "Resolved" ? "#d1fae5"
@@ -3630,16 +3553,20 @@ export default function RegressionHome() {
                                 </button>
                                 <div className="rh-owner-head-right">
                                   <div className="rh-owner-bugcounts">
-                                    <span className="rh-owner-bugcount" title="Product Bugs">
-                                      <span className="rh-bug-dot" style={{ background: BUG_TYPE_COLORS["Product Bug"] }} />
-                                      {ownerProductBugs}
+                                    <span className="rh-owner-bugcount rh-tip" data-tip="Closed or resolved tickets">
+                                      <span className="rh-bug-dot" style={{ background: "#059669" }} />
+                                      <span>{ownerClosed}</span>
                                     </span>
-                                    <span className="rh-owner-bugcount" title="Test Bugs">
+                                    <span className="rh-owner-bugcount rh-tip" data-tip="Product bugs">
+                                      <span className="rh-bug-dot" style={{ background: BUG_TYPE_COLORS["Product Bug"] }} />
+                                      <span>{ownerProductBugs}</span>
+                                    </span>
+                                    <span className="rh-owner-bugcount rh-tip" data-tip="Test bugs">
                                       <span className="rh-bug-dot" style={{ background: BUG_TYPE_COLORS["Test Bug"] }} />
-                                      {ownerTestBugs}
+                                      <span>{ownerTestBugs}</span>
                                     </span>
                                   </div>
-                                  <span className="rh-owner-count">{ticketEntries.length} ticket{ticketEntries.length !== 1 ? "s" : ""}</span>
+                                  <span className="rh-owner-count" title="Total tickets for this owner">{ticketEntries.length} ticket{ticketEntries.length !== 1 ? "s" : ""}</span>
                                 </div>
                               </div>
                               <ul className="rh-owner-tickets">
@@ -3657,7 +3584,7 @@ export default function RegressionHome() {
                                     : (jiraInfo ? `Other — Issue Type: ${jiraInfo.issue_type || "N/A"}` : "Loading bug type…");
                                   return (
                                     <li key={ticket}>
-                                      <span className="rh-bug-dot rh-bug-dot-lg rh-bug-dot-spaced" style={{ background: dotColor }} title={dotTip} />
+                                      <span className="rh-bug-dot rh-bug-dot-lg rh-bug-dot-spaced rh-tip" style={{ background: dotColor }} data-tip={dotTip} />
                                       <a className="rh-ticket-link" href={`${JIRA_URL}${ticket}`} target="_blank" rel="noreferrer">
                                         {ticket}
                                       </a>
@@ -3730,6 +3657,7 @@ export default function RegressionHome() {
               Click "Save" in Advanced Action to load triage count data.
             </div>
           )}
+          </div>
         </div>
       )}
 

@@ -23256,12 +23256,9 @@ def handover_record():
     if not test_names:
         return jsonify({"error": "test_names is required"}), 400
     if not notes:
-        notes = (
-            "Gerrit push temporarily disabled. Handover data saved; "
-            "create LST CR manually later."
-        )
-    if not cr_status:
-        cr_status = "pending_manual"
+        notes = "Handover saved. Use Take handover when you want the Gerrit CR created."
+    if not cr_status or cr_status == "pending_manual":
+        cr_status = "saved"
     _add_handover_records(
         test_names,
         test_tickets if test_tickets else tickets,
@@ -23282,7 +23279,7 @@ def handover_record():
     )
     return jsonify({
         "success": True,
-        "message": "Saved handover for %s test(s). Note: Gerrit CR not created (pending manual)." % len(test_names),
+        "message": "Saved handover for %s test(s). No Gerrit CR was created." % len(test_names),
         "cr_status": cr_status,
         "notes": notes,
         "generated_at": datetime.utcnow().isoformat(),
@@ -23424,9 +23421,11 @@ def _add_deprecation_records(
     tickets_list = [str(t).strip() for t in (jira_tickets or []) if str(t).strip()] if isinstance(jira_tickets, list) else []
     reviewers_list = [str(r).strip() for r in (reviewers or []) if str(r).strip()] if isinstance(reviewers, list) else []
     notes_text = (notes or "").strip() or (
-        "Gerrit push temporarily disabled. Deprecation data saved; create LST CR manually later."
+        "Deprecation saved. Create the Gerrit CR from the deprecation form when you are ready."
     )
-    cr_status_val = (cr_status or "").strip() or "pending_manual"
+    cr_status_val = (cr_status or "").strip() or "saved"
+    if cr_status_val == "pending_manual":
+        cr_status_val = "saved"
     commit_msg = (commit_message or "").strip()
     cr_subject_val = (cr_subject or "").strip()
     cr_description_val = (cr_description or "").strip()
@@ -23581,7 +23580,7 @@ def deprecation_record():
         jira_tickets=jira_tickets,
         reviewers=reviewers,
         notes=notes,
-        cr_status="pending_manual",
+        cr_status="saved",
         commit_message=commit_message,
         cr_subject=cr_subject,
         cr_description=cr_description,
@@ -23589,10 +23588,10 @@ def deprecation_record():
     )
     return jsonify({
         "success": True,
-        "message": "Saved deprecation for %s test(s). Note: Gerrit CR not created (pending manual)." % len(test_names),
-        "cr_status": "pending_manual",
+        "message": "Saved deprecation for %s test(s). No Gerrit CR was created." % len(test_names),
+        "cr_status": "saved",
         "notes": notes or (
-            "Gerrit push temporarily disabled. Deprecation data saved; create LST CR manually later."
+            "Deprecation saved. Create the Gerrit CR from the deprecation form when you are ready."
         ),
         "generated_at": datetime.utcnow().isoformat(),
     })

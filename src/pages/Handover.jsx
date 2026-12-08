@@ -1527,7 +1527,7 @@ export default function Handover() {
         success: true,
         message: res.data?.message || "Deprecation saved.",
         notes: res.data?.notes || notes,
-        cr_status: res.data?.cr_status || "pending_manual",
+        cr_status: res.data?.cr_status || "saved",
       });
       alert(res.data?.message || "Deprecation saved.");
     } catch (err) {
@@ -1812,7 +1812,7 @@ export default function Handover() {
         lst_files,
         reviewers: reviewersList.length ? reviewersList : undefined,
         notes,
-        cr_status: "pending_manual",
+        cr_status: "saved",
         cr_subject: finalCrSubject,
         cr_description: finalCrDescription,
         commit_message: commitMsg,
@@ -1822,10 +1822,10 @@ export default function Handover() {
         success: true,
         message: res.data?.message || "Handover saved.",
         notes: res.data?.notes || notes,
-        cr_status: res.data?.cr_status || "pending_manual",
+        cr_status: res.data?.cr_status || "saved",
       };
       setHandoverCrResult(saveResult);
-      alert((saveResult.message || "Handover saved.") + " You can still take handover to create the CR.");
+      alert((saveResult.message || "Handover saved.") + " Use Take handover when you want the Gerrit CR created.");
     } catch (err) {
       const errData = err.response?.data;
       setHandoverCrResult({
@@ -2819,7 +2819,7 @@ export default function Handover() {
                       )}
                       {(handoverCrResult.notes || handoverCrResult.cr_status) && (
                         <p style={{ margin: "8px 0 0 0", fontSize: "12px", color: "#047857" }}>
-                          {handoverCrResult.cr_status ? `Status: ${handoverCrResult.cr_status}. ` : ""}
+                          {handoverCrResult.cr_status ? `Status: ${handoverCrResult.cr_status === "saved" ? "Saved, CR not created" : handoverCrResult.cr_status}. ` : ""}
                           {handoverCrResult.notes || ""}
                         </p>
                       )}
