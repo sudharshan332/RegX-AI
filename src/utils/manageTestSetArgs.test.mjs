@@ -188,6 +188,102 @@ assert(!Object.prototype.hasOwnProperty.call(dualWritten.args_map, 'new_flag'), 
 assert(!Object.prototype.hasOwnProperty.call(JSON.parse(dualWritten.test_args), 'new_flag'), 'delete removes the same key from the test_args copy');
 assert(JSON.parse(dualWritten.test_args).keep === 'k', 'delete leaves other keys in the string copy');
 
+function applyAndRead(row, payload) {
+  const updates = buildTsUpdates(row, payload);
+  const next = { ...row, ...updates };
+  return {
+    updates,
+    framework: extractCanonicalArgs(next, 'framework'),
+    test: extractCanonicalArgs(next, 'test'),
+  };
+}
+
+const fresh = [
+  { name: 'TS-A', agave_options: {}, framework_args: '', args_map: {}, test_args: '' },
+  { name: 'TS-B', agave_options: {}, framework_args: '', args_map: {}, test_args: '' },
+  { name: 'TS-C', agave_options: {}, framework_args: '', args_map: {}, test_args: '' },
+];
+
+const seedPayload = {
+  edit_framework_args: {},
+  edit_test_args: {},
+  new_arguments: [
+    { key: 'fw_only_a', value: 'a', category: 'framework', overwrite_existing: false },
+    { key: 'fw_common', value: 'shared', category: 'framework', overwrite_existing: false },
+    { key: 'test_only_a', value: 'a', category: 'test', overwrite_existing: false },
+    { key: 'test_common', value: 'shared', category: 'test', overwrite_existing: false },
+  ],
+};
+const seedB = {
+  ...seedPayload,
+  new_arguments: [
+    { key: 'fw_only_b', value: 'b', category: 'framework', overwrite_existing: false },
+    { key: 'fw_common', value: 'shared', category: 'framework', overwrite_existing: false },
+    { key: 'test_only_b', value: 'b', category: 'test', overwrite_existing: false },
+    { key: 'test_common', value: 'shared', category: 'test', overwrite_existing: false },
+  ],
+};
+const seedC = {
+  ...seedPayload,
+  new_arguments: [
+    { key: 'fw_common', value: 'shared', category: 'framework', overwrite_existing: false },
+    { key: 'test_common', value: 'shared', category: 'test', overwrite_existing: false },
+  ],
+};
+
+let rows = [
+  applyAndRead(fresh[0], seedPayload),
+  applyAndRead(fresh[1], seedB),
+  applyAndRead(fresh[2], seedC),
+];
+assert(rows[0].framework.fw_only_a === 'a' && rows[0].framework.fw_common === 'shared', 'TS-A stores its framework args and the common one');
+assert(rows[0].test.test_only_a === 'a' && rows[0].test.test_common === 'shared', 'TS-A stores its test args and the common one');
+assert(rows[1].framework.fw_only_b === 'b' && !rows[1].framework.fw_only_a, 'TS-B does not receive TS-A framework arg');
+assert(rows[1].test.test_only_b === 'b' && !rows[1].test.test_only_a, 'TS-B does not receive TS-A test arg');
+assert(!rows[2].framework.fw_only_a && !rows[2].framework.fw_only_b && rows[2].framework.fw_common === 'shared', 'TS-C has only the common framework arg');
+assert(rows[2].test.test_common === 'shared' && !rows[2].test.test_only_a, 'TS-C has only the common test arg');
+
+const editCommon = {
+  edit_framework_args: { fw_common: 'changed', fw_only_a: 'nope' },
+  edit_test_args: { test_common: 'changed', test_only_b: 'nope' },
+  new_arguments: [
+    { key: 'fw_new_all', value: 'all', category: 'framework', overwrite_existing: false },
+    { key: 'test_new_all', value: 'all', category: 'test', overwrite_existing: false },
+  ],
+};
+rows = rows.map((row) => applyAndRead({
+  agave_options: row.updates.agave_options || {},
+  framework_args: row.updates.framework_args || '',
+  args_map: row.updates.args_map || {},
+  test_args: row.updates.test_args || '',
+}, editCommon));
+assert(rows.every((row) => row.framework.fw_common === 'changed' && row.test.test_common === 'changed'), 'common args change on every test set');
+assert(rows.every((row) => row.framework.fw_new_all === 'all' && row.test.test_new_all === 'all'), 'new framework and test args are added to every test set');
+assert(rows[0].framework.fw_only_a === 'nope', 'existing unique framework arg is edited only where it already exists');
+assert(!rows[1].framework.fw_only_a && !rows[2].framework.fw_only_a, 'a framework edit is not copied onto test sets that do not have that key');
+assert(!rows[0].test.test_only_b && !rows[2].test.test_only_b, 'a test edit is not copied onto test sets that do not have that key');
+assert(rows[1].framework.fw_only_b === 'b' && rows[1].test.test_only_b === 'nope', 'TS-B keeps an unedited unique arg and updates the one included in the edit');
+
+const deleteMixed = {
+  edit_framework_args: {},
+  edit_test_args: {},
+  new_arguments: [],
+  delete_framework_args: ['fw_only_a', 'fw_common'],
+  delete_test_args: ['test_only_b'],
+};
+const afterDelete = rows.map((row) => applyAndRead({
+  agave_options: row.framework,
+  framework_args: JSON.stringify(row.framework),
+  args_map: row.test,
+  test_args: JSON.stringify(row.test),
+}, deleteMixed));
+assert(!afterDelete[0].framework.fw_only_a && !afterDelete[0].framework.fw_common, 'delete removes unique and common framework args from TS-A');
+assert(afterDelete[0].framework.fw_new_all === 'all', 'unrelated framework arg stays on TS-A');
+assert(afterDelete[1].framework.fw_only_b === 'b' && !afterDelete[1].framework.fw_common, 'common framework delete hits TS-B and leaves its unique arg');
+assert(afterDelete[1].test.test_only_b === undefined && afterDelete[1].test.test_common === 'changed', 'test delete removes only the named key on TS-B');
+assert(afterDelete[2].framework.fw_common === undefined && afterDelete[2].test.test_common === 'changed', 'TS-C loses the deleted common framework arg and keeps the test arg');
+assert(afterDelete[2].updates.agave_options || afterDelete[2].updates.framework_args, 'delete still writes the framework copy when the key exists');
+
 if (failed) {
   console.error(`\n${failed} test(s) failed`);
   process.exit(1);

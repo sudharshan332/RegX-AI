@@ -3,9 +3,45 @@
   "default_tag": "752_rc1",
   "added_tags": [
     "cdp_master_full_reg",
-    "752_rc1"
+    "752_rc1",
+    "7.6.1_Smart_Qual",
+    "7.6.1_RC",
+    "7.7_ES_nov_24",
+    "7.7_RUN_1",
+    "7.7_run2_Failed",
+    "7.7_RUN2_FullReg",
+    "sched__playwrite_test"
   ],
   "tag": "752_rc1",
   "task_ids": [],
-  "tag_extra_task_ids": {}
+  "tag_extra_task_ids": {
+    "7.7_run2_Failed": [
+      "6b0e611b2bc0c4c7c5308fd1",
+      "6b0fae87b5e4750f59270783",
+      "6b0e5a0ed24d82db18242fc9",
+      "6b102df7d24d8215dc922b39",
+      "6b0e5cafd24d82db0f5b3caf",
+      "6b1109452bc0c45c7407a9f3",
+      "6b0d023e2bc0c4583c7cdb4c",
+      "6b0faec28e79ce484b46ca22",
+      "6b0e5af78e79ce183584d937",
+      "6b10d74db5e47564aff267f4",
+      "6b102d358e79ce18318b71df",
+      "6b0ff1a9b5e4750f629a7e29"
+    ],
+    "7.7_RUN2_FullReg": [
+      "6b0e611b2bc0c4c7c5308fd1",
+      "6b0fae87b5e4750f59270783",
+      "6b0e5a0ed24d82db18242fc9",
+      "6b102df7d24d8215dc922b39",
+      "6b0e5cafd24d82db0f5b3caf",
+      "6b1109452bc0c45c7407a9f3",
+      "6b0d023e2bc0c4583c7cdb4c",
+      "6b0faec28e79ce484b46ca22",
+      "6b0e5af78e79ce183584d937",
+      "6b10d74db5e47564aff267f4",
+      "6b102d358e79ce18318b71df",
+      "6b0ff1a9b5e4750f629a7e29"
+    ]
+  }
 }

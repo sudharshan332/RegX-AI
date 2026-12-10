@@ -229,6 +229,15 @@ export default function DynamicJobProfile() {
   const cloneToReqId = useRef(0);
   const cloneToDebounce = useRef(null);
 
+  /** Clone mode: optional image-source override. Unchecked keeps the source JP image. */
+  const [editImageBranch, setEditImageBranch] = useState(false);
+  const [imageSourceBranch, setImageSourceBranch] = useState('');
+  const [imageSourceConfirmed, setImageSourceConfirmed] = useState('');
+  const [imageSourceResults, setImageSourceResults] = useState([]);
+  const [imageSourceLoading, setImageSourceLoading] = useState(false);
+  const imageSourceReqId = useRef(0);
+  const imageSourceDebounce = useRef(null);
+
   const [djpSubView, setDjpSubView] = useState('create');
   const [showDjpManageMenu, setShowDjpManageMenu] = useState(false);
   const djpManageMenuRef = useRef(null);
@@ -697,6 +706,10 @@ export default function DynamicJobProfile() {
     runBranchSearch(query, cloneToReqId, cloneToDebounce, setCloneToResults, setCloneToLoading);
   }, [runBranchSearch]);
 
+  const handleSearchImageSourceBranches = useCallback((query) => {
+    runBranchSearch(query, imageSourceReqId, imageSourceDebounce, setImageSourceResults, setImageSourceLoading);
+  }, [runBranchSearch]);
+
   const applySearchBranch = useCallback((val) => {
     setBranch(val);
     setConfig((prev) => ({
@@ -719,6 +732,12 @@ export default function DynamicJobProfile() {
     }
     if (showExisting && !selectedJP) {
       setErrorMsg('Please select a source job profile from the list.');
+      return;
+    }
+    const confirmedImage = imageSourceConfirmed.trim();
+    const typedImage = imageSourceBranch.trim();
+    if (showExisting && editImageBranch && typedImage && typedImage !== confirmedImage) {
+      setErrorMsg('Pick the image source branch from the search results before creating.');
       return;
     }
     // Fresh create with Global Pool: if a coupon was typed, it must be validated first.
@@ -809,6 +828,7 @@ export default function DynamicJobProfile() {
           clone_to_branch: destBranch,
           override_source_branches: true,
           tcms_sync_branch: destBranch,
+          ...(editImageBranch && confirmedImage ? { image_source_branch: confirmedImage } : {}),
         } : {}),
       });
       if (response.data?.success) {
@@ -1400,6 +1420,59 @@ export default function DynamicJobProfile() {
                   </div>
                 )}
               </div>
+              <div className="djp-form-group djp-branch-field">
+                <label className="djp-check-label">
+                  <input
+                    type="checkbox"
+                    checked={editImageBranch}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setEditImageBranch(on);
+                      if (!on) {
+                        setImageSourceBranch('');
+                        setImageSourceConfirmed('');
+                        setImageSourceResults([]);
+                      }
+                    }}
+                  />
+                  Image source branch
+                </label>
+                {editImageBranch && (
+                  <>
+                    <input
+                      type="text"
+                      value={imageSourceBranch}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setImageSourceBranch(val);
+                        setImageSourceConfirmed('');
+                        handleSearchImageSourceBranches(val);
+                      }}
+                      onBlur={() => setTimeout(() => setImageSourceResults([]), 150)}
+                      placeholder="Image branch (e.g. master, ganges-7.6-stable)"
+                    />
+                    {imageSourceLoading && <small className="djp-field-status">Searching...</small>}
+                    {imageSourceResults.length > 0 && (
+                      <div className="djp-pool-results djp-branch-results">
+                        {imageSourceResults.map((b) => (
+                          <div
+                            key={b}
+                            className={`djp-pool-item ${imageSourceBranch === b ? 'selected' : ''}`}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setImageSourceBranch(b);
+                              setImageSourceConfirmed(b);
+                              setImageSourceResults([]);
+                            }}
+                          >
+                            {b}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           )}
 
@@ -1420,6 +1493,10 @@ export default function DynamicJobProfile() {
                 cloneToTouched.current = false;
                 setCloneToBranch(branch);
                 setCloneToResults([]);
+                setEditImageBranch(false);
+                setImageSourceBranch('');
+                setImageSourceConfirmed('');
+                setImageSourceResults([]);
               }}
             >
               <div className="djp-toggle-knob" />

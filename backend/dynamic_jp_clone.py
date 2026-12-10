@@ -183,6 +183,25 @@ def upgrade_pc_branch_name(image_branch, candidate_branch_names=None):
     return missing or f"{image_branch}-pc"
 
 
+def apply_user_image_branch(jp_payload, branch):
+    """Set the resource image branch and its build type from a confirmed branch.
+
+    ``master`` → ``opt``. Any other branch → ``release``. Clears the previous
+    image commit so JITA does not keep the source image. Does not touch NOS.
+    """
+    if not isinstance(jp_payload, dict):
+        return False
+    branch = (branch or "").strip()
+    if not branch:
+        return False
+    jp_payload["image_branch"] = branch
+    jp_payload["image_build_type"] = build_type_for_branch(branch)
+    jp_payload["image_build_selection"] = "By Latest Smoke Passed"
+    jp_payload["image_commit"] = None
+    jp_payload.pop("image_gbn", None)
+    return True
+
+
 def preserve_source_image_fields(jp_payload, source_jp):
     """Copy the source image selection onto the clone.
 
@@ -511,6 +530,44 @@ def apply_clone_test_defaults(jp_payload):
         return False
     jp_payload["test_service"] = DEFAULT_TEST_SERVICE
     jp_payload["skip_bad_tests"] = True
+    return True
+
+
+def disable_auto_triage_on_test_failure(jp_payload):
+    """Turn off JITA Advanced Options "Auto Triage on Test Failure" on a clone.
+
+    That checkbox is ``triage.enabled``. Also drop any triage plugin and clear
+    the older boolean flags when the source JP has them set.
+    """
+    if not isinstance(jp_payload, dict):
+        return False
+    triage = jp_payload.get("triage")
+    triage = dict(triage) if isinstance(triage, dict) else {}
+    triage["enabled"] = False
+    jp_payload["triage"] = triage
+    for key in ("auto_triage_on_test_failure", "auto_triage", "enable_auto_triage"):
+        if key in jp_payload:
+            jp_payload[key] = False
+    adv = jp_payload.get("advanced_options")
+    if isinstance(adv, dict):
+        for key in list(adv):
+            if "triage" in str(key).lower():
+                adv[key] = False
+        jp_payload["advanced_options"] = adv
+    plugins = jp_payload.get("plugins")
+    if isinstance(plugins, dict):
+        for stage in ("pre_run", "post_run"):
+            items = plugins.get(stage)
+            if not isinstance(items, list):
+                continue
+            plugins[stage] = [
+                item for item in items
+                if not (
+                    isinstance(item, dict)
+                    and "triage" in str(item.get("name") or "").lower()
+                )
+            ]
+        jp_payload["plugins"] = plugins
     return True
 
 

@@ -157,19 +157,22 @@ from tag_extra_task_ids import (
 from dynamic_jp_clone import (
     apply_clone_retain_exceptions,
     apply_clone_test_defaults,
+    disable_auto_triage_on_test_failure,
     apply_destination_nos,
     apply_destination_pc,
     apply_latest_smoke_on_current_branches,
+    apply_user_image_branch,
+    build_type_for_branch,
     clear_run_tests_with_tags,
     is_master_branch,
     nutest_mainline_branch,
     pc_branch_search_query,
+    pick_exact_branch_name,
     preserve_source_image_fields,
     resolve_clone_pc_branch,
     restore_clone_service,
     set_sut_branch,
     source_image_branch,
-    upgrade_image_pc_base,
     upgrade_pc_branch_name,
 )
 from user_keys import (
@@ -16739,8 +16742,10 @@ def dynamic_jp_create():
         version_from = (req_data.get("version_from") or "").strip()
         version_to = (req_data.get("version_to") or "").strip()
         clone_to_branch = (req_data.get("clone_to_branch") or "").strip()
+        image_source_branch = (req_data.get("image_source_branch") or "").strip()
         pc_branch_unresolved = None
         upgrade_image_branch = ""
+        user_image_override = ""
 
         # Clone-to: NOS/TCMS use the destination AOS branch. NuTest uses the
         # release mainline (7.6.0.6 → ganges-7.6-stable; master → master).
@@ -17087,41 +17092,64 @@ def dynamic_jp_create():
                 ts_fetch_warning = f"Error fetching source test set: {e}. Proceeding without test_args copy."
                 logger.warning(ts_fetch_warning)
 
-        # Upgrade clones keep the source resource-section image branch and point
-        # Prism Central at {image_branch}-pc. NOS stays the clone target.
-        # The test set name counts even when the test set is copied, not reused.
-        if not create_fresh and isinstance(source_jp, dict):
-            source_tests = source_ts.get("tests") if isinstance(source_ts, dict) else None
-            extra_names = []
-            if isinstance(source_ts, dict) and source_ts.get("name"):
-                extra_names.append(source_ts.get("name"))
-            if source_testset_name:
-                extra_names.append(source_testset_name)
-            upgrade_image_branch = upgrade_image_pc_base(
-                source_jp, testcase_names, source_tests, extra_names
-            )
-            logger.info(
-                "[create] Upgrade check: jp=%r test_set=%r image_branch=%r pc_base=%r",
-                source_jp.get("name"),
-                (source_ts.get("name") if isinstance(source_ts, dict) else None),
-                source_image_branch(source_jp) or None,
-                upgrade_image_branch or None,
-            )
-        if upgrade_image_branch:
-            pc_query = pc_branch_search_query(upgrade_image_branch)
+        # Image branch checkbox:
+        #   checked  → AOS stays Clone to; image branch is the selected branch;
+        #              Prism Central is {image branch}-pc.
+        #   unchecked → AOS is Clone to and Prism Central is {AOS}-pc.
+        #              If the source JP already has an image branch, keep it and
+        #              set Prism Central to {that image branch}-pc.
+        if not create_fresh and isinstance(source_jp, dict) and image_source_branch:
+            try:
+                image_hits = _search_jita_branch_names(image_source_branch)
+            except requests.exceptions.RequestException as e:
+                logger.warning(
+                    f"[create] Image source branch search failed for {image_source_branch!r}: {e}"
+                )
+                return jsonify({
+                    "error": f"Could not validate image source branch {image_source_branch!r}.",
+                }), 400
+            exact_image = pick_exact_branch_name(image_hits, image_source_branch)
+            if not exact_image:
+                return jsonify({
+                    "error": (
+                        f"Image source branch {image_source_branch!r} is not a JITA branch. "
+                        "Pick a branch from the search results."
+                    ),
+                }), 400
+            user_image_override = exact_image
+            pc_query = pc_branch_search_query(exact_image)
             try:
                 pc_hits = _search_jita_branch_names(pc_query) if pc_query else []
             except requests.exceptions.RequestException as e:
                 logger.warning(
-                    f"[create] Upgrade PC branch search failed for {pc_query!r}: {e}"
+                    f"[create] Image PC branch search failed for {pc_query!r}: {e}"
                 )
                 pc_hits = []
-            pc_branch = upgrade_pc_branch_name(upgrade_image_branch, pc_hits)
+            pc_branch = upgrade_pc_branch_name(exact_image, pc_hits)
             pc_branch_unresolved = None
             logger.info(
-                f"[create] Upgrade clone: image_branch={upgrade_image_branch!r} "
-                f"→ PC {pc_branch!r} (NOS target stays {nos_branch!r})"
+                f"[create] Image source override {exact_image!r} "
+                f"build_type={build_type_for_branch(exact_image)!r} → PC {pc_branch!r} "
+                f"(AOS stays {nos_branch!r})"
             )
+        elif not create_fresh and isinstance(source_jp, dict):
+            source_img = source_image_branch(source_jp)
+            if source_img:
+                upgrade_image_branch = source_img
+                pc_query = pc_branch_search_query(source_img)
+                try:
+                    pc_hits = _search_jita_branch_names(pc_query) if pc_query else []
+                except requests.exceptions.RequestException as e:
+                    logger.warning(
+                        f"[create] Source image PC branch search failed for {pc_query!r}: {e}"
+                    )
+                    pc_hits = []
+                pc_branch = upgrade_pc_branch_name(source_img, pc_hits)
+                pc_branch_unresolved = None
+                logger.info(
+                    f"[create] Source JP image_branch={source_img!r} → PC {pc_branch!r} "
+                    f"(AOS stays {nos_branch!r})"
+                )
 
         linked_ts_id_for_reuse = None
         reuse_ts_display_name = None
@@ -17787,19 +17815,27 @@ def dynamic_jp_create():
                 f"[create] Overrode destination branches: nos={nos_branch}, pc={pc_branch}"
             )
 
-        if upgrade_image_branch and not create_fresh:
+        if user_image_override and not create_fresh:
+            apply_user_image_branch(new_jp_payload, user_image_override)
+            logger.info(
+                f"[create] Image checkbox: image_branch={user_image_override!r} "
+                f"image_build_type={new_jp_payload.get('image_build_type')!r} "
+                f"aos={nos_branch!r} pc={pc_branch!r}"
+            )
+        elif upgrade_image_branch and not create_fresh:
             preserve_source_image_fields(new_jp_payload, source_jp)
             logger.info(
-                f"[create] Upgrade clone kept source image_branch={upgrade_image_branch!r}"
+                f"[create] Kept source image_branch={upgrade_image_branch!r} "
+                f"pc={pc_branch!r}"
             )
 
         if use_latest_commit and not create_fresh:
             apply_latest_smoke_on_current_branches(new_jp_payload)
             logger.info("[create] Clone mode — applied Latest Smoke Passed on current destination branches")
 
-        # Latest-smoke rewrites PC from whatever is already on the payload.
-        # Put the image-based PC back so it cannot fall through to the NOS target.
-        if upgrade_image_branch and not create_fresh and (pc_branch or "").strip():
+        # Latest-smoke can rewrite Prism Central from the AOS branch. Put the
+        # image-based PC back, and do not copy the source image over a checkbox selection.
+        if not create_fresh and (pc_branch or "").strip() and (user_image_override or upgrade_image_branch):
             apply_destination_pc(
                 new_jp_payload,
                 pc_branch,
@@ -17807,7 +17843,10 @@ def dynamic_jp_create():
                 pc_update_type=pc_update_type,
                 pc_commit_id=pc_commit_id,
             )
-            preserve_source_image_fields(new_jp_payload, source_jp)
+            if user_image_override:
+                apply_user_image_branch(new_jp_payload, user_image_override)
+            else:
+                preserve_source_image_fields(new_jp_payload, source_jp)
 
         def _reapply_clone_retain(jp):
             """Always set TEST_FAILURE retain; DCE unless Retain Setup is on.
@@ -17838,6 +17877,7 @@ def dynamic_jp_create():
         _set_tcms_sync_flags(new_jp_payload, sync_to_tcms, tcms_sync_branch)
         apply_clone_test_defaults(new_jp_payload)
         if not create_fresh:
+            disable_auto_triage_on_test_failure(new_jp_payload)
             restore_clone_service(new_jp_payload, source_jp)
         if clone_to_branch and not create_fresh:
             set_sut_branch(new_jp_payload, clone_to_branch)
@@ -18012,11 +18052,33 @@ def dynamic_jp_create():
                         jp_data["allow_resource_sharing_across_tasks"] = False
                         apply_clone_test_defaults(jp_data)
                         if not create_fresh:
+                            disable_auto_triage_on_test_failure(jp_data)
                             restore_clone_service(jp_data, source_jp)
                         jp_data["run_tests_with_priorities"] = jp_data.get("run_tests_with_priorities") or []
                         jp_data["sdk_installation_options"] = jp_data.get("sdk_installation_options") or {}
                         jp_data["demo_mode"] = False
-                        jp_data["image_build_type"] = jp_data.get("image_build_type") or "None"
+                        if user_image_override:
+                            apply_user_image_branch(jp_data, user_image_override)
+                            if (pc_branch or "").strip():
+                                apply_destination_pc(
+                                    jp_data,
+                                    pc_branch,
+                                    pc_tag=pc_tag,
+                                    pc_update_type=pc_update_type,
+                                    pc_commit_id=pc_commit_id,
+                                )
+                        elif upgrade_image_branch:
+                            preserve_source_image_fields(jp_data, source_jp)
+                            if (pc_branch or "").strip():
+                                apply_destination_pc(
+                                    jp_data,
+                                    pc_branch,
+                                    pc_tag=pc_tag,
+                                    pc_update_type=pc_update_type,
+                                    pc_commit_id=pc_commit_id,
+                                )
+                        else:
+                            jp_data["image_build_type"] = jp_data.get("image_build_type") or "None"
                         if create_fresh:
                             jp_data["requested_hardware"] = _default_requested_hardware(resource_type)
                         if preserve_source_config:
@@ -18115,6 +18177,7 @@ def dynamic_jp_create():
                         _set_tcms_sync_flags(jp_data, sync_to_tcms, tcms_sync_branch)
                         apply_clone_test_defaults(jp_data)
                         if not create_fresh:
+                            disable_auto_triage_on_test_failure(jp_data)
                             restore_clone_service(jp_data, source_jp)
                         if clone_to_branch:
                             set_sut_branch(jp_data, clone_to_branch)
@@ -24028,6 +24091,248 @@ def _branch_alias_candidates(branch):
     return uniq
 
 
+def _milestone_version_from_branch(branch):
+    match = re.search(r"(\d+\.\d+)", branch or "")
+    return match.group(1) if match else ""
+
+
+def _milestone_search_scope(branch):
+    """Folder prefix for a branch: 7.5 → milestones/7.5 and 7.5.x; master → milestones/master."""
+    version = _milestone_version_from_branch(branch)
+    if version:
+        return {
+            "version": version,
+            "folder": version,
+            "file_scope": "test_sets/milestones/%s" % version,
+            "include_patch": True,
+            "label": "test_sets/milestones/%s and %s.x" % (version, version),
+        }
+    folder = (branch or "master").strip() or "master"
+    return {
+        "version": "",
+        "folder": folder,
+        "file_scope": "test_sets/milestones/%s" % folder,
+        "include_patch": False,
+        "label": "test_sets/milestones/%s" % folder,
+    }
+
+
+def _path_in_milestone_scope(path, scope):
+    folder = _milestone_folder_name(path)
+    if not folder or not scope:
+        return False
+    target = scope.get("folder") or ""
+    if scope.get("version"):
+        if folder == target:
+            return True
+        return bool(scope.get("include_patch") and folder.startswith(target + "."))
+    return folder.lower() == target.lower()
+
+
+def _milestone_folder_name(path):
+    normalized = (path or "").replace("\\", "/")
+    marker = "/milestones/"
+    idx = normalized.lower().find(marker)
+    if idx < 0:
+        return ""
+    rest = normalized[idx + len(marker):]
+    return rest.split("/", 1)[0]
+
+
+def _path_in_milestone_roots(path, version, include_patch):
+    folder = _milestone_folder_name(path)
+    if not folder or not version:
+        return False
+    if folder == version:
+        return True
+    return bool(include_patch and folder.startswith(version + "."))
+
+
+def _lst_folder_bucket(path):
+    """CDP/REGRESSION is primary. functionaltest and other regression folders are fallback."""
+    parts = [p.lower() for p in (path or "").replace("\\", "/").split("/") if p]
+    for idx in range(len(parts) - 1):
+        if parts[idx] == "cdp" and parts[idx + 1] == "regression":
+            return "cdp_regression"
+    if any(p in ("functionaltest", "functional_test", "functional-test") for p in parts):
+        return "fallback"
+    if "regression" in parts:
+        return "fallback"
+    return None
+
+
+_LST_NAME_STOPWORDS = {
+    "test", "tests", "nutest", "cdp", "regression", "official", "testcase",
+    "testcases", "lst", "the", "and", "for", "with", "from",
+}
+
+
+def _lst_name_tokens(test_name):
+    """Distinctive words from a test name, used to match an LST file name."""
+    parts = re.split(r"[._/\-]+", (test_name or "").lower())
+    tokens = []
+    seen = set()
+    for part in parts:
+        if len(part) < 4 or part in _LST_NAME_STOPWORDS or part.startswith("test"):
+            continue
+        if part in seen:
+            continue
+        seen.add(part)
+        tokens.append(part)
+    return tokens
+
+
+def _lst_name_relevance(path, test_names):
+    """How many distinctive test-name tokens appear in the LST file name."""
+    base = os.path.basename(path or "").lower()
+    score = 0
+    for test_name in test_names or []:
+        for token in _lst_name_tokens(test_name):
+            if token in base:
+                score += 2
+    return score
+
+
+def _milestone_folder_depth(path, base):
+    """0 for 7.6, 1 for 7.6.x, 2 for 7.6.x.y, and so on."""
+    folder = _milestone_folder_name(path)
+    base = (base or "").strip()
+    if not base or not folder:
+        return 0
+    if folder.lower() == base.lower():
+        return 0
+    prefix = base + "."
+    if folder.lower().startswith(prefix.lower()):
+        extra = folder[len(prefix):]
+        return extra.count(".") + 1
+    return 99
+
+
+def _rank_lst_suggestion(path_to_tests, base=""):
+    from handover_helpers import prefer_non_intransit_lst
+    ranked = sorted(
+        path_to_tests.items(),
+        key=lambda kv: (
+            _milestone_folder_depth(kv[0], base),
+            0 if _lst_folder_bucket(kv[0]) == "cdp_regression" else 1,
+            1 if "intransit" in kv[0].lower() else 0,
+            -len(kv[1]),
+            kv[0],
+        ),
+    )
+    candidates = [{"lst_file": path, "count": len(tests)} for path, tests in ranked]
+    suggested = prefer_non_intransit_lst([path for path, _tests in ranked])
+    return suggested, candidates
+
+
+def _milestone_lst_coverage(repo_name, branch, test_names, mode, sg_token=None):
+    """Find selected tests in milestone CDP/REGRESSION, then functionaltest/regression."""
+    scope = _milestone_search_scope(branch)
+    version = scope["version"] or scope["folder"]
+    include_patch = scope["include_patch"]
+    empty = {
+        "milestone_version": version,
+        "milestone_folders": [],
+        "already_in_cdp_regression": [],
+        "found_in_fallback": [],
+        "cdp_present_count": 0,
+        "fallback_present_count": 0,
+        "folder_total": len(test_names or []),
+        "suggested_lst_file": "",
+        "suggested_folder": "",
+        "folder_candidates": [],
+        "milestone_message": "",
+    }
+    if not test_names:
+        empty["milestone_message"] = "No test cases were sent to check in the milestone folders."
+        return empty
+
+    token = resolve_sourcegraph_token(sg_token)
+    if not token:
+        empty["milestone_message"] = "Sourcegraph token not configured, so milestone folders were not searched."
+        return empty
+
+    file_scope = scope["file_scope"]
+    per_test = {}
+
+    def _search_one(test_name):
+        hits = search_sourcegraph_for_test(
+            repo_name,
+            test_name,
+            rev=branch,
+            lst_files_only=True,
+            sg_token=token,
+            max_count=30,
+            file_path=file_scope,
+        )
+        paths = []
+        seen = set()
+        for hit in hits:
+            path = (hit.get("path") or "").strip()
+            if not path or path in seen:
+                continue
+            if not _path_in_milestone_scope(path, scope):
+                continue
+            if not path.lower().endswith(".lst"):
+                continue
+            seen.add(path)
+            paths.append(path)
+        return test_name, paths
+
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(test_names)))) as executor:
+        futures = [executor.submit(_search_one, name) for name in test_names]
+        for fut in as_completed(futures):
+            test_name, paths = fut.result()
+            per_test[test_name] = paths
+
+    folders = []
+    seen_folders = set()
+    rows = []
+    freq = defaultdict(set)
+    base = scope["folder"]
+    for test_name in test_names:
+        files = sorted(
+            per_test.get(test_name) or [],
+            key=lambda path: (_milestone_folder_depth(path, base), path.lower()),
+        )
+        for path in files:
+            folder = _milestone_folder_name(path)
+            if folder and folder not in seen_folders:
+                seen_folders.add(folder)
+                folders.append("test_sets/milestones/%s" % folder)
+            freq[path].add(test_name)
+        rows.append({
+            "test_name": test_name,
+            "present": bool(files),
+            "lst_files": files,
+        })
+
+    suggested, candidates = _rank_lst_suggestion(freq, base)
+    present_count = sum(1 for row in rows if row["present"])
+    root_label = scope["label"]
+    message = "%s of %s selected test(s) already in %s (any .lst)." % (
+        present_count, len(test_names), root_label,
+    )
+    if suggested:
+        message += " Suggested LST: %s." % suggested
+
+    return {
+        "milestone_version": version,
+        "milestone_folders": folders,
+        "tests": rows,
+        "already_in_cdp_regression": [row for row in rows if row["present"]],
+        "found_in_fallback": [],
+        "cdp_present_count": present_count,
+        "fallback_present_count": 0,
+        "folder_present_count": present_count,
+        "folder_total": len(test_names),
+        "suggested_lst_file": suggested,
+        "suggested_folder": root_label,
+        "folder_candidates": candidates[:8],
+        "milestone_message": message,
+    }
+
+
 @app.route("/mcp/regression/validate-lst", methods=["POST"])
 @jwt_required
 def validate_lst():
@@ -24048,7 +24353,7 @@ def validate_lst():
     sourcegraph_url = (
         f"{sg_url}/{repo_name}@{resolved_branch}/-/blob/{lst_file.replace(' ', '+')}" if sg_url else None
     )
-    return jsonify({
+    payload = {
         "branch": resolved_branch,
         "input_branch": branch,
         "resolved_branch": resolved_branch,
@@ -24064,7 +24369,30 @@ def validate_lst():
         "sourcegraph_url": sourcegraph_url,
         "message": validation_results.get("message", ""),
         "generated_at": datetime.utcnow().isoformat()
-    })
+    }
+    test_names = [str(t).strip() for t in (data.get("test_names") or []) if str(t).strip()]
+    test_names = test_names[:20]
+    if test_names:
+        mode = (data.get("mode") or "handover").strip().lower()
+        payload["test_names"] = test_names
+        payload.update(_milestone_lst_coverage(
+            repo_name,
+            resolved_branch,
+            test_names,
+            mode,
+            sg_token=data.get("sourcegraph_token"),
+        ))
+        present_in_given = []
+        not_in_given = list(test_names)
+        if validation_results.get("file_valid"):
+            _located, content = _locate_lst_blob(
+                repo_name, resolved_branch, lst_file, explicit_token=data.get("sourcegraph_token")
+            )
+            if content:
+                present_in_given, not_in_given, _extra = _check_testnames_in_lst_content(content, test_names)
+        payload["present_in_given_lst"] = present_in_given
+        payload["not_in_given_lst"] = not_in_given
+    return jsonify(payload)
 
 
 @app.route("/mcp/regression/search-reviewers", methods=["GET"])
@@ -24748,6 +25076,73 @@ def _collect_lst_files_from_payload(data):
 
 @app.route("/mcp/regression/create-lst-cr", methods=["POST"])
 @jwt_required
+def _handover_under_process_comment(initiator, test_names, cr_url):
+    names = [str(n).strip() for n in (test_names or []) if str(n or "").strip()]
+    lines = [
+        "Handover of the selected testcases is under process.",
+        "",
+        "Initiated by: %s" % ((initiator or "").strip() or "unknown"),
+        "Testcase count: %s" % len(names),
+        "Testcases:",
+    ]
+    lines.extend("- %s" % name for name in names)
+    lines.append("")
+    lines.append("Change request: %s" % (cr_url or ""))
+    return "\n".join(lines)
+
+
+def _post_handover_ticket_comments(tickets, test_names, initiator, cr_url):
+    """Comment on handover tickets. Failures are reported and do not undo the CR."""
+    posted = []
+    failed = []
+    keys = []
+    seen = set()
+    for raw in tickets or []:
+        key = str(raw or "").strip().upper()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        keys.append(key)
+    if not keys:
+        return {"posted": [], "failed": []}
+    headers = get_jira_headers()
+    if not (headers.get("Authorization") or "").strip():
+        return {
+            "posted": [],
+            "failed": [{"ticket": key, "error": "Jira token not configured"} for key in keys],
+        }
+    body = _handover_under_process_comment(initiator, test_names, cr_url)
+    for key in keys:
+        try:
+            resp = session.post(
+                "%s/issue/%s/comment" % (JIRA_BASE, key),
+                headers=headers,
+                json={"body": body},
+                timeout=15,
+            )
+            if resp.status_code in (200, 201):
+                posted.append(key)
+            else:
+                failed.append({"ticket": key, "error": "HTTP %s" % resp.status_code})
+        except Exception as exc:
+            failed.append({"ticket": key, "error": str(exc)[:200]})
+    return {"posted": posted, "failed": failed}
+
+
+def _attach_handover_ticket_comment(data, test_names, payload):
+    if not (data or {}).get("update_handover_ticket"):
+        return payload
+    if not payload.get("success"):
+        return payload
+    cr_url = (payload.get("cr_url") or payload.get("gerrit_url") or "").strip()
+    if not cr_url:
+        return payload
+    tickets = data.get("handover_tickets") or []
+    initiator = (data.get("user_name") or data.get("user_email") or _current_username() or "").strip()
+    payload["ticket_comment"] = _post_handover_ticket_comments(tickets, test_names, initiator, cr_url)
+    return payload
+
+
 def create_lst_cr():
     """Create Gerrit CR to add selected handover tests into an LST file using Gerrit HTTP password."""
     if request.method == "OPTIONS":
@@ -24862,6 +25257,7 @@ def create_lst_cr():
                 owner=lst_owner,
             )
             _stamp_cr_result("handover", test_names, record_branches, lst_files, result)
+            _attach_handover_ticket_comment(data, test_names, result)
             return jsonify(result)
         except GerritRestError as exc:
             if not git_fallback_enabled():
@@ -24959,6 +25355,7 @@ def create_lst_cr():
             "generated_at": datetime.utcnow().isoformat(),
         }
         _stamp_cr_result("handover", test_names, record_branches, lst_files, payload)
+        _attach_handover_ticket_comment(data, test_names, payload)
         return jsonify(payload)
     except subprocess.CalledProcessError as cpe:
         stderr = (cpe.stderr or "").strip()
@@ -25049,7 +25446,7 @@ def check_lst_testcases():
     payload.update(extra or {})
     return jsonify(payload)
 
-def search_sourcegraph_for_test(repo_name, test_name, rev="master", lst_files_only=False, sg_token=None, max_count=50):
+def search_sourcegraph_for_test(repo_name, test_name, rev="master", lst_files_only=False, sg_token=None, max_count=50, file_path=None):
     """Search Sourcegraph for files containing the test name."""
     test_name = str(test_name).strip() if test_name else ""
     if not test_name:
@@ -25078,9 +25475,13 @@ def search_sourcegraph_for_test(repo_name, test_name, rev="master", lst_files_on
         {"Content-Type": "application/json", "Authorization": "Bearer %s" % token},
     ]
     escaped = test_name.replace("\\", "\\\\").replace('"', '\\"')
-    search_query = 'repo:%s rev:%s "%s" count:%s' % (
+    file_clause = ""
+    if file_path:
+        file_clause = " file:%s" % _quote_sourcegraph_value(str(file_path).strip())
+    search_query = 'repo:%s rev:%s%s "%s" count:%s' % (
         _quote_sourcegraph_value(repo_name),
         _quote_sourcegraph_value(rev),
+        file_clause,
         escaped,
         int(max_count) if max_count else 50,
     )
@@ -25146,6 +25547,12 @@ def suggest_lst_file():
     testcase_candidates = {}
     freq = defaultdict(int)
     seen_by_path = defaultdict(set)
+    scope = _milestone_search_scope(branch)
+    milestone_version = scope["version"] or scope["folder"]
+    file_scope = scope["file_scope"]
+
+    def _keep_milestone_path(path):
+        return _path_in_milestone_scope(path, scope)
 
     def _search_one(test_name):
         hits = search_sourcegraph_for_test(
@@ -25154,13 +25561,14 @@ def suggest_lst_file():
             rev=branch,
             lst_files_only=True,
             sg_token=token,
-            max_count=20,
+            max_count=30,
+            file_path=file_scope,
         )
         paths = []
         seen = set()
         for h in hits:
             path = (h.get("path") or "").strip()
-            if not path or path in seen:
+            if not path or path in seen or not _keep_milestone_path(path):
                 continue
             seen.add(path)
             paths.append(path)
@@ -25176,29 +25584,23 @@ def suggest_lst_file():
                     seen_by_path[path].add(test_name)
                     freq[path] += 1
 
-    low_branch = branch.lower()
-    branch_hints = []
-    if low_branch == "master":
-        branch_hints = ["/master/", "/milestones/master/"]
-    else:
-        m = re.search(r"(\d+\.\d+)", low_branch)
-        if m:
-            v = m.group(1)
-            branch_hints = ["/%s/" % v, "/%s-stable/" % v, "/ganges-%s/" % v]
-        branch_hints.append("/%s/" % low_branch)
-
-    def _score(path, count):
-        p = path.lower()
-        bonus = 0
-        for i, hint in enumerate(branch_hints):
-            if hint in p:
-                bonus = max(bonus, 50 - i * 5)
-        # Prefer stable/regression LST paths over intransit for auto-suggestion.
-        if "intransit" in p:
-            bonus -= 200
-        return count * 100 + bonus
-
-    ranked = sorted(freq.items(), key=lambda kv: (-_score(kv[0], kv[1]), -kv[1], kv[0]))
+    ranked = sorted(
+        freq.items(),
+        key=lambda kv: (
+            _milestone_folder_depth(kv[0], scope["folder"]),
+            -_lst_name_relevance(kv[0], seen_by_path.get(kv[0])),
+            0 if _lst_folder_bucket(kv[0]) == "cdp_regression" else 1,
+            1 if "intransit" in kv[0].lower() else 0,
+            -kv[1],
+            kv[0],
+        ),
+    )
+    # Keep the closest milestone folder, then the LST names that match the tests.
+    if ranked:
+        best_depth = _milestone_folder_depth(ranked[0][0], scope["folder"])
+        same_depth = [item for item in ranked if _milestone_folder_depth(item[0], scope["folder"]) == best_depth]
+        named = [item for item in same_depth if _lst_name_relevance(item[0], seen_by_path.get(item[0])) > 0]
+        ranked = named or same_depth
     candidates = [{"lst_file": path, "count": count} for path, count in ranked]
 
     # Never auto-suggest an intransit LST; keep those in candidates for manual pick only.
@@ -25210,8 +25612,8 @@ def suggest_lst_file():
 
     if suggested:
         message = (
-            "Suggested LST selected by majority of matching selected testcases."
-            + (" Checked first 20 selected passed tests for faster suggestions." if sampled_total > 20 else "")
+            "Suggested LST from %s." % scope["label"]
+            + (" Checked first 20 selected tests." if sampled_total > 20 else "")
         )
     elif ranked:
         message = (
@@ -25219,7 +25621,7 @@ def suggest_lst_file():
             "or enter a non-intransit LST path."
         )
     else:
-        message = "No matching LST files found for selected testcases on this branch."
+        message = "No matching LST files found under %s." % scope["label"]
 
     return jsonify({
         "branch": branch,

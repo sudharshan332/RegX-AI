@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api';
 import { API_BASE_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
 import { buildTsUpdates, extractCanonicalArgs } from '../utils/manageTestSetArgs';
 import './DynamicJobProfile.css';
 
@@ -9,8 +10,53 @@ const FETCH_TESTSET_API = `${API_BASE_URL}/mcp/regression/dynamic-jp/fetch-tests
 const UPDATE_API = `${API_BASE_URL}/mcp/regression/dynamic-jp/update`;
 
 const newArgRow = () => ({ key: '', value: '', overwrite_existing: false });
+const GROUP_SET_KEY = 'manageTestSetGroupSets';
+const PROTECTED_GROUP = 'Upgrade TS';
+const GROUP_ADMINS = new Set(['swapnil.wankhede', 'sudharshan.musali']);
+
+const personKey = (value) => String(value || '').trim().toLowerCase().split('@')[0];
+
+const samePerson = (a, b) => {
+  const left = personKey(a);
+  const right = personKey(b);
+  return Boolean(left) && left === right;
+};
+
+const UPGRADE_TS_MEMBERS = [
+  ['Staggered_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar', '683038432bc0c472bf90a769'],
+  ['Staggered_CDP_Regression_Upgrade_AHV_Erase_without-PC_AOS-tar', '68303851b5e475b523571062'],
+  ['LCM_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar', '684fbc5d8e79ce43d55ff061'],
+  ['LCM_CDP_Regression_Upgrade_NAHV2.0_without-PC_AOS-tar_1N1D_upgrade', '6a292a752bc0c4e627db4d08'],
+  ['LCM_CDP_Regression_Upgrade_AHV_Erase_without-PC_AOS-tar', '682e10ab8e79ce5e18f1c456'],
+  ['LCM_CDP_Regression_Upgrade_NAHV2.0_to_special_config_without-PC_AOS-tar', '682e10bfb5e475a4b4584b7c'],
+  ['LCM_CDP_Regression_Upgrade_ESX_special_config_without-PC_AOS-tar', '682e10962bc0c4632b24105c'],
+  ['CDP_Regression_Upgrade_NAHV2.0_to_special_config_with-PC_PC-tar', '679639368e79ceec2256def6'],
+  ['CDP_Regression_Upgrade_NAHV2.0_with-PC_AOS-tar', '6772c9f5d24d82a45cd3b2eb'],
+  ['CDP_Regression_Upgrade_zk_preupgrade_NAHV2.0_without-PC_AOS-tar', '679cc933b5e4758801b3c6ac'],
+  ['CDP_Regression_Upgrade_AHV_special_config_without-PC_AOS-tar', '6772c8f38e79ce91b6c7e3ac'],
+  ['CDP_Regression_Upgrade_NAHV2.0_AOS-tar_HawkArmor_Phase2', '69e70f312bc0c4a9cf58a981'],
+  ['CDP_Regression_Upgrade_AHV_Foltest4_without-PC_AOS-tar', '6822233c2bc0c4958237147f'],
+  ['CDP_Regression_Upgrade_AHV_Robo_without-PC_AOS-tar', '6772c94f2bc0c4bbb74cc152'],
+  ['CDP_Regression_Upgrade_ESX_special_config_with-PC_AOS-tar', '6772c9b58e79ce91adb0cfd0'],
+].map(([name, _id]) => ({ name, _id }));
+
+const readGroupSets = () => {
+  try {
+    const raw = localStorage.getItem(GROUP_SET_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) return parsed;
+  } catch (_) {
+    // fall through to the seeded group
+  }
+  return [{ name: 'Upgrade TS', members: UPGRADE_TS_MEMBERS }];
+};
+
+const writeGroupSets = (groups) => {
+  localStorage.setItem(GROUP_SET_KEY, JSON.stringify(groups));
+};
 
 export default function ManageTestSets({ embedded = false }) {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
@@ -30,14 +76,21 @@ export default function ManageTestSets({ embedded = false }) {
   const [applyResult, setApplyResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [groupSets, setGroupSets] = useState(() => readGroupSets());
+  const [activeGroupName, setActiveGroupName] = useState('');
+  const [groupSetOpen, setGroupSetOpen] = useState(false);
+  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
   const inspectReqId = useRef(0);
+
+  useEffect(() => {
+    if (!localStorage.getItem(GROUP_SET_KEY)) writeGroupSets(groupSets);
+  }, [groupSets]);
 
   const selectedCount = selectedIds.size;
   const allSelected = useMemo(
     () => searchResults.length > 0 && selectedIds.size === searchResults.length,
     [searchResults, selectedIds]
   );
-  const commonLoaded = commonFrameworkArgs.length > 0 || commonTestArgs.length > 0;
 
   const getErrorMessage = (err) => err?.response?.data?.error || err?.message || 'Unknown error';
   // `|` is a term separator (multiple names), not regex alternation.
@@ -90,6 +143,8 @@ export default function ManageTestSets({ embedded = false }) {
   };
 
   const clearComputed = () => {
+    inspectReqId.current += 1;
+    setInspecting(false);
     setCommonFrameworkArgs([]);
     setCommonTestArgs([]);
     setSelectedArgEdits({});
@@ -234,15 +289,127 @@ export default function ManageTestSets({ embedded = false }) {
     inspectSelected([...next]);
   };
 
+  const membersFromSelection = () => [...selectedIds].map((id) => {
+    const item = selectedTsMap[String(id)] || { _id: id, name: id };
+    return { _id: String(item._id), name: item.name || String(item._id) };
+  });
+
+  const currentUserKey = personKey(user?.username || user?.email);
+  const isGroupAdmin = GROUP_ADMINS.has(currentUserKey);
+
+  const canEditGroup = (group) => {
+    if (!group) return false;
+    if (isGroupAdmin) return true;
+    if (group.name === PROTECTED_GROUP || !group.createdBy) return false;
+    return samePerson(group.createdBy, user?.username) || samePerson(group.createdBy, user?.email);
+  };
+
+  const persistGroup = (name, members, createdBy) => {
+    const existing = groupSets.find((g) => g.name === name);
+    const next = groupSets.filter((g) => g.name !== name);
+    next.push({
+      name,
+      members,
+      createdBy: createdBy || existing?.createdBy || currentUserKey,
+    });
+    next.sort((a, b) => a.name.localeCompare(b.name));
+    setGroupSets(next);
+    writeGroupSets(next);
+    setActiveGroupName(name);
+  };
+
+  const loadGroupSet = (name) => {
+    setActiveGroupName(name);
+    if (!name) {
+      setSelectedIds(new Set());
+      setSelectedTsMap({});
+      clearComputed();
+      return;
+    }
+    const group = groupSets.find((g) => g.name === name);
+    if (!group) return;
+    const ids = group.members.map((m) => m._id);
+    setSelectedIds(new Set(ids));
+    setSelectedTsMap(Object.fromEntries(group.members.map((m) => [m._id, { _id: m._id, name: m.name }])));
+    setApplyResult(null);
+    if (ids.length) inspectSelected(ids);
+    else clearComputed();
+  };
+
+  const createGroupSet = () => {
+    if (selectedCount === 0) {
+      setErrorMsg('Select at least one test set before creating a GroupSet');
+      return;
+    }
+    const name = window.prompt('GroupSet name');
+    if (!name || !name.trim()) return;
+    persistGroup(name.trim(), membersFromSelection(), currentUserKey);
+    setSuccessMsg(`Saved GroupSet "${name.trim()}" with ${selectedCount} test set(s).`);
+  };
+
+  const activeGroup = groupSets.find((g) => g.name === activeGroupName) || null;
+  const canEditActive = activeGroup ? canEditGroup(activeGroup) : false;
+  const groupDirty = useMemo(() => {
+    if (!activeGroup) return false;
+    const saved = new Set((activeGroup.members || []).map((m) => String(m._id)));
+    if (saved.size !== selectedIds.size) return true;
+    return [...selectedIds].some((id) => !saved.has(String(id)));
+  }, [activeGroup, selectedIds]);
+
+  const saveGroupSet = () => {
+    if (!activeGroup || !canEditActive) {
+      setErrorMsg('Only the GroupSet creator or an admin can change this GroupSet.');
+      return;
+    }
+    persistGroup(activeGroup.name, membersFromSelection(), activeGroup.createdBy);
+    setSuccessMsg(`Saved "${activeGroup.name}". Test sets in JITA were not changed.`);
+  };
+
+  const cloneGroupSet = () => {
+    if (!activeGroupName) return;
+    const name = window.prompt('Name for the cloned GroupSet');
+    if (!name || !name.trim()) return;
+    const trimmed = name.trim();
+    if (trimmed === PROTECTED_GROUP || groupSets.some((g) => g.name === trimmed)) {
+      setErrorMsg(`GroupSet "${trimmed}" already exists.`);
+      return;
+    }
+    persistGroup(trimmed, membersFromSelection(), currentUserKey);
+    setGroupMenuOpen(false);
+    setSuccessMsg(`Cloned into "${trimmed}". Test sets in JITA were not changed.`);
+  };
+
+  const deleteGroupSet = (name) => {
+    const group = groupSets.find((g) => g.name === name);
+    if (!name || name === PROTECTED_GROUP || !canEditGroup(group)) return;
+    const typed = window.prompt(
+      `Delete GroupSet "${name}"?\nTest sets stay in JITA and their arguments are not changed.\n\nType the GroupSet name to confirm.`
+    );
+    if (typed === null) return;
+    if (typed.trim() !== name) {
+      setErrorMsg('GroupSet was not deleted. The name did not match.');
+      return;
+    }
+    const next = groupSets.filter((g) => g.name !== name);
+    setGroupSets(next);
+    writeGroupSets(next);
+    if (activeGroupName === name) {
+      setActiveGroupName('');
+      setSelectedIds(new Set());
+      setSelectedTsMap({});
+      clearComputed();
+    }
+    setSuccessMsg(`Deleted GroupSet "${name}". Test sets were not changed.`);
+  };
+
   const removeSelectedTs = (id) => {
+    if (activeGroupName && !canEditActive) return;
     const next = new Set(selectedIds);
     next.delete(id);
     setSelectedIds(next);
-    setSelectedTsMap((prev) => {
-      const out = { ...prev };
-      delete out[String(id)];
-      return out;
-    });
+    const nextMap = { ...selectedTsMap };
+    delete nextMap[String(id)];
+    setSelectedTsMap(nextMap);
     setApplyResult(null);
     if (next.size > 0) inspectSelected([...next]);
     else clearComputed();
@@ -719,7 +886,79 @@ export default function ManageTestSets({ embedded = false }) {
     <>
       {headerBlock}
       <div className="djp-section" style={{ border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
-        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>Search Test Sets</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Search Test Sets</h3>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          {activeGroupName && (
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="djp-btn"
+                aria-label="GroupSet actions"
+                onClick={() => setGroupMenuOpen((open) => !open)}
+                style={{ padding: '6px 10px' }}
+              >
+                ···
+              </button>
+              {groupMenuOpen && (
+                <div className="djp-gs-menu" style={{ minWidth: 180 }}>
+                  <button
+                    type="button"
+                    className="djp-gs-name"
+                    onClick={cloneGroupSet}
+                  >
+                    Clone GroupSet
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="djp-gs">
+            <span className="djp-gs-label">GroupSet</span>
+            <button
+              type="button"
+              className={`djp-gs-trigger${activeGroupName ? '' : ' is-empty'}`}
+              aria-label="GroupSet"
+              aria-expanded={groupSetOpen}
+              onClick={() => setGroupSetOpen((open) => !open)}
+            >
+              {activeGroupName || 'None'}
+            </button>
+            {groupSetOpen && (
+              <div className="djp-gs-menu">
+                <button
+                  type="button"
+                  aria-label="None"
+                  className={`djp-gs-none${activeGroupName ? '' : ' is-active'}`}
+                  onClick={() => { loadGroupSet(''); setGroupSetOpen(false); }}
+                />
+                {groupSets.map((g) => (
+                  <div key={g.name} className="djp-gs-row">
+                    <button
+                      type="button"
+                      className={`djp-gs-name${activeGroupName === g.name ? ' is-active' : ''}`}
+                      onClick={() => { loadGroupSet(g.name); setGroupSetOpen(false); }}
+                    >
+                      {g.name}
+                    </button>
+                    {g.name !== PROTECTED_GROUP && canEditGroup(g) && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${g.name}`}
+                        title={`Delete ${g.name}`}
+                        onClick={() => deleteGroupSet(g.name)}
+                        className="djp-gs-delete"
+                      >
+                        X
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          </div>
+        </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 360px' }}>
             <label className="djp-label">Query</label>
@@ -785,15 +1024,17 @@ export default function ManageTestSets({ embedded = false }) {
         </div>
       )}
 
-      {selectedCount > 0 && (
+      {(selectedCount > 0 || groupDirty) && (
         <div className="djp-section" style={{ border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff', marginTop: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
               Selected Test Sets ({selectedCount})
             </h3>
-            <button className="djp-btn" style={{ padding: '4px 10px' }} onClick={clearAllSelected}>
-              Clear All
-            </button>
+            {(!activeGroupName || canEditActive) && (
+              <button className="djp-btn" style={{ padding: '4px 10px' }} onClick={clearAllSelected}>
+                Clear All
+              </button>
+            )}
           </div>
           <div style={{ display: 'grid', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
             {[...selectedIds].map((id) => {
@@ -804,17 +1045,31 @@ export default function ManageTestSets({ embedded = false }) {
                     <div style={{ fontWeight: 600, fontSize: 12, wordBreak: 'break-all' }}>{item.name}</div>
                     <div style={{ fontSize: 10, color: '#64748b' }}>ID: {item._id}</div>
                   </div>
-                  <button className="djp-btn" style={{ padding: '2px 8px' }} onClick={() => removeSelectedTs(id)}>
-                    Remove
-                  </button>
+                  {(!activeGroupName || canEditActive) && (
+                    <button className="djp-btn" style={{ padding: '2px 8px' }} onClick={() => removeSelectedTs(id)}>
+                      {activeGroupName ? 'Remove from group' : 'Remove'}
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+            {!activeGroupName && (
+              <button type="button" className="djp-btn djp-btn-primary" onClick={createGroupSet}>
+                Create GroupSet
+              </button>
+            )}
+            {activeGroupName && canEditActive && groupDirty && (
+              <button type="button" className="djp-btn djp-btn-primary" onClick={saveGroupSet}>
+                Save GroupSet
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      {(commonLoaded || selectedCount > 0) && Object.keys(selectedArgEdits).length > 0 && (
+      {selectedCount > 0 && Object.keys(selectedArgEdits).length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
           <button
             type="button"
@@ -828,7 +1083,7 @@ export default function ManageTestSets({ embedded = false }) {
         </div>
       )}
 
-      {(commonLoaded || selectedCount > 0) && (
+      {selectedCount > 0 && (
         <div className="djp-two-col" style={{ marginTop: 14 }}>
           <div>
             {renderExistingArgRows('Existing Test Arguments (union across selected TS)', 'test', commonTestArgs)}
@@ -839,7 +1094,7 @@ export default function ManageTestSets({ embedded = false }) {
         </div>
       )}
 
-      {(commonLoaded || selectedCount > 0) && (
+      {selectedCount > 0 && (
         <div className="djp-section" style={{ marginTop: 14, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
           <div className="djp-two-col">
             <div>
@@ -852,7 +1107,7 @@ export default function ManageTestSets({ embedded = false }) {
         </div>
       )}
 
-      {(commonLoaded || selectedCount > 0) && (
+      {selectedCount > 0 && (
         <div className="djp-section" style={{ marginTop: 16, border: '1px solid #e2e8f0', borderRadius: 8, background: '#ffffff' }}>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
             <button className="djp-btn djp-btn-danger" onClick={handleApply} disabled={applying || selectedCount === 0 || !hasEdits}>

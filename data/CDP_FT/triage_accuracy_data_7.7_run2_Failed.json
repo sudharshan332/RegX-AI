@@ -1,0 +1,2118 @@
+{
+  "generated_time": "2026-12-09T06:09:43.587392",
+  "tag": "7.7_run2_Failed",
+  "task_ids": [
+    "6b184804d24d82a8f70fe4db",
+    "6b16c0d68e79ce0dc6767762",
+    "6b164b5f2bc0c4a438df2658",
+    "6b164b5ed24d82a26ebb5903",
+    "6b164b5e8e79ce94978d6d64",
+    "6b126b4bd24d82f5c23b7b6f",
+    "6b1249e0b5e475043c668ec5",
+    "6b12270cd24d82f5d106643c",
+    "6b1227078e79ce3fb6abaab7",
+    "6b1226e58e79cebcb1da94f3",
+    "6b115b55d24d82622a3f00f6",
+    "6b1145c4d24d8262439d6d0c",
+    "6b1131ced24d826224bfbc6e",
+    "6b11319fd24d826238eea931",
+    "6b1109452bc0c45c7407a9f3",
+    "6b10d7de2bc0c45c78db60a4",
+    "6b10d74db5e47564aff267f4",
+    "6b1032928e79ce181da8d145",
+    "6b102df7d24d8215dc922b39",
+    "6b102d358e79ce18318b71df",
+    "6b1022a7d24d8215d43dd25a",
+    "6b101defd24d8215db07df1f",
+    "6b101bdfb5e4750f53c67be9",
+    "6b0ff1a9b5e4750f629a7e29",
+    "6b0faec28e79ce484b46ca22",
+    "6b0fae87b5e4750f59270783",
+    "6b0ec48cb5e475d21e7b7f55",
+    "6b0ec48bb5e475d2198bc787",
+    "6b0ec48ab5e475d21c5696f8",
+    "6b0ec48ab5e475d2154db5ee",
+    "6b0ec489d24d82db113a2979",
+    "6b0ec489b5e475d217846920",
+    "6b0ec487b5e475d209e23536",
+    "6b0ec487b5e475d206e0af5f",
+    "6b0ec4868e79ce181da85c7c",
+    "6b0ec4852bc0c4c7b1139bae",
+    "6b0ec23f2bc0c4c7b8abed64",
+    "6b0e91912bc0c4c7b1138ac0",
+    "6b0e8c65d24d82db15145bbc",
+    "6b0e8408b5e475d21b0cd1f8",
+    "6b0e694a8e79ce182cfd495f",
+    "6b0e611b2bc0c4c7c5308fd1",
+    "6b0e5cafd24d82db0f5b3caf",
+    "6b0e5af78e79ce183584d937",
+    "6b0e5a0ed24d82db18242fc9",
+    "6b0d33d0b5e4755fd8fd92b2",
+    "6b0d1016b5e4755fc247497a",
+    "6b0d023e2bc0c4583c7cdb4c",
+    "6b0cf783b5e4755fcfbdfa88",
+    "6b0cefde8e79ce9ccb24401b",
+    "6b0cefdd8e79ce9e95e26811",
+    "6b0cefdcd24d827f1717bc04",
+    "6b09496fb5e475d47c2241a8",
+    "6b091366d24d820ac54a7c58",
+    "6b0832bad24d82ef30fbb7e0",
+    "6b0832bab5e475b2286f9080",
+    "6b0832ba8e79ce5a74423980",
+    "6b0832ba8e79ce5a68009ce5",
+    "6b0832ba8e79ce5a66a89126",
+    "6b0832aad24d82ef4039c46a",
+    "6b07e49cb5e4758609970435",
+    "6b07e49c8e79cea0d445e8be",
+    "6b07e49c2bc0c4800fea2167",
+    "6b07e49bd24d82ccad371c8e",
+    "6b07e49b8e79ce7875dab6a0",
+    "6b07e49b2bc0c48010820bea",
+    "6b07e49ad24d82ccb95c1a7a",
+    "6b07e49ab5e4758609970399",
+    "6b07e49ab5e47586005a1cc6",
+    "6b07e49a8e79cedfca8e0206",
+    "6b07e49a8e79cea0d445e8af",
+    "6b07e499d24d82cca226e43e",
+    "6b07e498d24d82ccb4cb7bed",
+    "6b07e498b5e475860838e9c2",
+    "6b07e498b5e475860712f41f",
+    "6b07e4982bc0c48012ff8d2a",
+    "6b068535b5e47550f2813918",
+    "6b068534b5e475510bb669a7",
+    "6b0685342bc0c44b3d55c541",
+    "6b0685332bc0c44b363772e6",
+    "6b0685332bc0c44b2fd08d92",
+    "6b068532b5e47550f10440e9",
+    "6b0685322bc0c44b3d55c53f",
+    "6b06840cb5e4755107ad2892",
+    "6b05b2832bc0c41a36d82368",
+    "6b05b280b5e4751e3de93a69",
+    "6b05b1b1d24d827533e68977",
+    "6b05b1b1d24d82752b09a0c3",
+    "6b05b1b1b5e4751e43ed13c2",
+    "6b05b1b18e79ced58363b8dc",
+    "6b054326d24d82751e335158",
+    "6b054326b5e4751e43ecf32e",
+    "6b0543268e79ceb4bb74dda6",
+    "6b0543262bc0c41a27cb3b52",
+    "6b0543258e79ce9ea82e6a2a",
+    "6b0543252bc0c41a3bbfd6c8",
+    "6b054324d24d82753d532a2f",
+    "6b054324b5e4751e34bbf555",
+    "6b054324b5e4751e327b37f7",
+    "6b0543248e79ced583639748",
+    "6b054323d24d827523c5c87d",
+    "6b054323b5e4751e4ce137c4",
+    "6b0543232bc0c41a24444f40",
+    "6b054322d24d827521cbd453",
+    "6b0543228e79cefa8f7f51b7",
+    "6b0543228e79ce9c3b769ab7",
+    "6b0543222bc0c41a36d80481"
+  ],
+  "tag_extra_task_ids": [
+    "6b0e611b2bc0c4c7c5308fd1",
+    "6b0fae87b5e4750f59270783",
+    "6b0e5a0ed24d82db18242fc9",
+    "6b102df7d24d8215dc922b39",
+    "6b0e5cafd24d82db0f5b3caf",
+    "6b1109452bc0c45c7407a9f3",
+    "6b0d023e2bc0c4583c7cdb4c",
+    "6b0faec28e79ce484b46ca22",
+    "6b0e5af78e79ce183584d937",
+    "6b10d74db5e47564aff267f4",
+    "6b102d358e79ce18318b71df",
+    "6b0ff1a9b5e4750f629a7e29"
+  ],
+  "testcases": [
+    {
+      "testcase_name": "cdp.stargate.abs.test_shared_vg_abs_io_integrity.ABSSharedVGTest~~~ABS_Segmentation_multiple_dsip.test_shared_vg_io_integrity___remove_add_node",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-894297",
+      "jira_ticket": "ENG-1014824",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.domain_awareness.test_da.DATest.test_da_random_failures___block_aware",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-721808",
+      "jira_ticket": "ENG-912055",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.domain_awareness.test_da.DATest.test_da_random_failures___rack_aware",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-888164",
+      "jira_ticket": "ENG-912055",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.domain_awareness.test_da.DATest.test_da_random_failures___rack_aware_rf3",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-990415",
+      "jira_ticket": "ENG-1014235",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.domain_awareness.test_ring_node_balance_change.RingNodeBalanceChangeTest.test_ring_node_balance_change___block_aware",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-862987",
+      "jira_ticket": "ENG-968270",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.domain_awareness.test_da.DATest.test_da_enable_da_multiple_transformations___block_aware",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-713987",
+      "jira_ticket": "ENG-1004648",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_io_integrity_power_cycling.PowerCyclingIOIntegrityTest~~~nvme_serviceability.test_io_integrity___node_power_cycle",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-828653",
+      "jira_ticket": "ENG-985766",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.nvme_serviceability.test_nvme_serviceability.TestNvmeServiceability.test_disk_add_partially_populated_node",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1004648",
+      "jira_ticket": "ENG-1004648",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node.RoboAddNodeToOneNodeTest.test_robo_add_node_to_one_node",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994060",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node.RoboAddNodeToOneNodeTest.test_robo_add_node_to_one_node___normal_witness",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994060",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node.RoboAddNodeToOneNodeTest.test_robo_add_node_to_one_node___witness",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-580039",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_add_node_to_one_node_with_io_integrity",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994060",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node.RoboAddNodeToOneNodeTest.test_robo_add_node_to_one_node___normal",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-580039",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_add_node_to_one_node_with_io_integrity___normal",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-580039",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_add_node_to_one_node_with_io_integrity___normal_witness",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-580039",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_add_node_to_one_node_with_io_integrity___witness",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994060",
+      "jira_ticket": "ENG-994060",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_two_node.test_robo_two_node_with_io_integrity.RoboTwoNodeWithIOIntegrityTest.test_robo_two_node_with_io_integrity___two_node_split_brain_scenario",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-908510",
+      "jira_ticket": "ENG-748590",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.all_nvme_support.test_all_nvme_support.TestAllNvmeSupport.test_genesis_restart",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964968",
+      "jira_ticket": "ENG-1016934",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.all_nvme_support.test_all_nvme_support.TestAllNvmeSupport.test_hades_error_injection",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1016934",
+      "jira_ticket": "ENG-1016934",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.aes.test_bg_scan_verification.TestBackgroundScanOps.test_bg_scan_random_operations",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-660464",
+      "jira_ticket": "ENG-1015761",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.blockstore.infrastructure.test_blockstore_configuration.TestBlockstoreConfiguration.test_blockstore_configuration___ext4",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-936129",
+      "jira_ticket": "ENG-936129",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.blockstore.infrastructure.test_blockstore_configuration.TestBlockstoreConfiguration.test_blockstore_configuration",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-936129",
+      "jira_ticket": "ENG-936129",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.vmotion.test_ec_vmotion.ECVmotionIOIntegrityTest.test_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-974894",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest.test_gold___disk_offline_and_node_removal",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-676418",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest~~~AES.test_gold___disk_removal_and_node_offline_rfx",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964683",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.hades.disk_api_tests.test_disk_v4_api.TestDiskV4API.test_led_api",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-997959",
+      "jira_ticket": "ENG-997959",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.hades.disk_api_tests.test_disk_v4_api.TestDiskV4API.test_add_old_disk_to_zeus_api_when_disk_is_hotplugged",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1008781",
+      "jira_ticket": "ENG-1008781",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.adaptive_rf3.io_integrity.test_adaptive_rf3.AdaptiveRF3IOIntegrity.test_adaptive_rf3___node_offline_disk_offline_parallel",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965089",
+      "jira_ticket": "ENG-965089",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.hades.hawk_armor.test_hawk_armor.TestHawkArmor.test_hawk_armor_node_add_remove",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-961327",
+      "jira_ticket": "ENG-1014824",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.hawk_armor.test_hawk_armor.TestHawkArmor.test_secure_paths_on_hawk_armor_reset",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-896087",
+      "jira_ticket": "ENG-1014824",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.medusa_nike.medusa_nike_integrity_tests.test_medusa_nike_integrity.MedusaNikeIntegrityTest.test_medusa_nike_integrity___nike_down_ft2_nonallflash",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-987248",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.kvstore.mint_large_nike_kvstore.test_mint_large_nike.MintLargeNikeTest.test_mint_large_nike___nike_double_down_stargate_double_down_ft2_dcfs",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994354",
+      "jira_ticket": "ENG-1014825",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.kvstore.mint_large_nike_kvstore.test_mint_large_nike.MintLargeNikeTest.test_mint_large_nike___svm_pc_dcfs",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-894297",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.error_injection.test_ei.TestStoragePolicyErrorInjection.test_storage_policy___update_list_pollux",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-956499",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1016777",
+      "jira_ticket": "ENG-1016777",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity_ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-949339",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity_ft2___ei_gflags",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-924344",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity_ft2___node_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-974894",
+      "jira_ticket": "ENG-1016777",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-924344",
+      "jira_ticket": "ENG-924344",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity___ei_gflags",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1016777",
+      "jira_ticket": "ENG-1016777",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.node_down.test_ec_node_down_integrity.ECNodeDownIntegrityTest~~~Inline_EC.test_ec_node_down_integrity___erasure_two_blocks_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-571011",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.rf_transition.test_ec_ctr_rf_transition.ECContainerRFChangeIntegrity.test_ec_container_rf_change",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest.test_ei_io_integrity___block_io_integrity_ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-873852",
+      "jira_ticket": "ENG-1018034",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_erasure_on_off_io_integrity.ErasureOnOffIOIntegrityTest~~~Inline_EC.test_erasure_on_off_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "cdp.nike.error_injection_tests.io_integrity.test_nike_error_injection.NikeErrorInjectionWithIoIntegrity.test_error_injection_with_io_integrity___nike_fault_tolerance_alert_test",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-906093",
+      "jira_ticket": "ENG-906093",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.io_integrity.test_sp_io_integrity.TestSPIntegrity.test_storage_policy_integrity___snapshot_with_EI",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-491556",
+      "jira_ticket": "ENG-1018004",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.io_integrity.test_sp_io_integrity.TestSPIntegrity~~~with_ec_dedup.test_storage_policy_integrity___snapshot",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-575063",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.snapshot_clone.test_snapshot_clone.TestSPSnapshotClone.test_sp_clone___pe_and_pc",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-491556",
+      "jira_ticket": "ENG-1018009",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.snapshot_clone.test_snapshot_clone.TestSPSnapshotClone.test_sp_protection_domain___restore_entities_via_clone_and_in_place_restore",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-491556",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.snapshot_clone.test_snapshot_clone.TestSPSnapshotClone.test_sp_snapshot___clone_inplace_restore_vm_on_pe",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-491556",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.rf.test_sp_rf.TestSPRF.test_rf___interOp_with_resiliency_reporting",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-894297",
+      "jira_ticket": "ENG-1018012",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity___ei_gflags",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-911534",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity___node_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-924344",
+      "jira_ticket": "ENG-1018022",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity_ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1011718",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest.test_ei_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-967363",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest~~~Encryption.test_ei_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-693039",
+      "jira_ticket": "ENG-1016775",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest~~~Inline_EC.test_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-827586",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest~~~Inline_EC.test_io_integrity_remove_add_node",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-924344",
+      "jira_ticket": "ENG-1018023",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest~~~Inline_EC.test_io_integrity_remove_add_node___ec_off_at_end",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-675308",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest.test_ei_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1016320",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest.test_io_integrity___block_io_integrity_ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-770403",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest~~~Encryption.test_ei_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-827586",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest~~~Encryption.test_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-948086",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.ha.test_genesis_ha.GenesisHA.test_genesis_ha___master_down_ft2",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965320",
+      "jira_ticket": "ENG-1016919",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_leadership_blueprint.test_zk_leadership_blueprint.ZookeeperBlueprintTests.test_leadership_distribution",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-956255",
+      "jira_ticket": "ENG-956255",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_erasure_egroup_ei_mixed_io_integrity.ECEgroupEIMixedIOIntegrityTest~~~AES.test_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-1016775",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite.test_curator_gold_suite.CuratorGoldSuiteTest.test_gold___garbage_collection_only",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-969415",
+      "jira_ticket": "ENG-912241",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_crash.CrashTest~~~Encryption.test_all_svms_crash",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018864",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.power_cycling.test_ec_power_cycle_io_integrity.ECPowerCycleIOIntegrityTest~~~Inline_EC.test_io_integrity_node_power_cycle",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-924344",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.flash_mode.common_tests.test_data_residence.DataResidenceTests.test_data_residence",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-948476",
+      "jira_ticket": "ENG-948476",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~AES_Brownfield.test_mixed_network_ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-861905",
+      "jira_ticket": "ENG-1018549",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.flash_mode.common_tests.test_pinned_parent_vdisk.PinnedParentVDiskTests.test_pinned_parent_vdisk",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-955342",
+      "jira_ticket": "ENG-887526",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~AES.test_mixed___ei_force_egroup_migrations",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965812",
+      "jira_ticket": "ENG-965812",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.dedup_compression.test_io_integrity_dedup_compression_snapshot.DedupCompressionSnapshotIOIntegrityTest.test_io_integrity___add_remove_node",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-990077",
+      "jira_ticket": "ENG-990077",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed.test_mixed_network_ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-193099",
+      "jira_ticket": "ENG-1017002",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.counter.test_io_integrity_counters.CountersIOIntegrityTest.test_io_integrity___counters_svm_cycle",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-995791",
+      "jira_ticket": "ENG-995791",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.oplog.test_oplog_disk_size.OplogDiskSizeTest.test_add_disk",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965108",
+      "jira_ticket": "ENG-965108",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.oplog.test_oplog_disk_size.OplogDiskSizeTest.test_stargate_crash_oplog_full",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-993355",
+      "jira_ticket": "ENG-993355",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.curator.copyblockmap.test_sever_long_chains.SeverLongChainTest.test_long_chain_severing",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965811",
+      "jira_ticket": "ENG-1004648",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.vdiskpp.test_vdisk_plus_plus.VdiskPP.test_vdiskpp___delete_vdisk_scalability",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-996464",
+      "jira_ticket": "ENG-996464",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_io_integrity.ECMixedIOIntegrityTest~~~Blockstore_SPDK.test_ei_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-955534",
+      "jira_ticket": "ENG-955534",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.vmotion.test_vmotion.VmotionIOIntegrityTest~~~Blockstore_SPDK.test_mixed___ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-955534",
+      "jira_ticket": "ENG-955534",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.vmotion.test_vmotion.VmotionIOIntegrityTest~~~AES_Brownfield.test_mixed_snapshot___ei_ec",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-968649",
+      "jira_ticket": "ENG-968649",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~RF1_Support.test_mixed_network_ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1016777",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.power_cycling.test_ec_power_cycle_io_integrity.ECPowerCycleIOIntegrityTest~~~Inline_EC.test_io_integrity_svm_power_cycle",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-1018025",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.power_cycling.test_ec_power_cycle_io_integrity.ECPowerCycleIOIntegrityTest~~~Inline_EC.test_io_integrity_svm_power_cycle___mixed",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1002615",
+      "jira_ticket": "ENG-1018027",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.power_cycling.test_ec_power_cycle_io_integrity.ECPowerCycleIOIntegrityTest~~~Inline_EC.test_io_integrity_svm_power_cycle___system_crash",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-966106",
+      "jira_ticket": "ENG-966106",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.node_down.test_ec_node_down_integrity.ECNodeDownIntegrityTest~~~Inline_EC.test_ec_node_down_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-934423",
+      "jira_ticket": "ENG-998408",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.node_down.test_ec_node_down_integrity.ECNodeDownIntegrityTest~~~Inline_EC.test_ec_node_down_integrity___erasure_one_block_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-934423",
+      "jira_ticket": "ENG-998408",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "envoy.secure_communication.zookeeper.test_zookeeper.TestSecureZookeeper.test_secure_tcp_zookeeper___reg",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-930946",
+      "jira_ticket": "ENG-930946",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_scalability.test_zk_scalability.ZookeeperScalability.test_zk_high_zk_nodes_count",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-770385",
+      "jira_ticket": "ENG-1016290",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.aesdb_corrupt.test_erasure_aesdb_corrupt.ErasureAESDBCorrupt.test_erasure_aesdb_corrupt___truncate_manifest",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-825215",
+      "jira_ticket": "ENG-1016775",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.test_ec_mixed_snapshot_io_integrity.ECMixedSnapshotIOIntegrityTest.test_io_integrity___ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1016320",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_io_integrity_power_cycling.PowerCyclingIOIntegrityTest~~~Blockstore_SPDK.test_io_integrity___node_power_cycle",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-796263",
+      "jira_ticket": "ENG-1007583",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_leadership_blueprint.test_zk_leadership_blueprint.ZookeeperBlueprintTests~~~ReactiveApproach.test_leadership_distribution",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-956255",
+      "jira_ticket": "ENG-956255",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.abs.test_vg_disk_ops_abs_io_integrity.ABSVGDiskOpsTest~~~NVMe-TCP.test_vg_disk_ops_io_integrity",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-896893",
+      "jira_ticket": "ENG-1014828",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~NVMe-TCP.test_mixed_ctr_mixed_ei",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-956894",
+      "jira_ticket": "ENG-1014830",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_io_integrity_power_cycling.PowerCyclingIOIntegrityTest~~~NVMe-TCP.test_io_integrity___svm_power_cycle",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-984562",
+      "jira_ticket": "ENG-1014831",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "infrastructure.network_segmentation.test_cluster_ops.NetworkSegmentationWorkFlows~~~data_in_transit.test_eth2_down",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-676145",
+      "jira_ticket": "ENG-1009624",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.v4.rbac.test_container_v4_rbac_api.TestContainerV4Api.test_ctr_clear_reserved_space_rbac",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-988590",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "manageability.v4.storage_container.test_sdk_sc_crud.TestContainerV4SDK.test_ctr_clear_reserved_space",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "AUTO-27813",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_all_error_msg_and_colour",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965047",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_cluster_sort",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964513",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_cluster_sort___Dashboard",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964513",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_cluster_sort___DashboardDesc",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964513",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.compliance.test_storage_compliance.TestStorageCompliance.test_storage_compliance___disk_types",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-948154",
+      "jira_ticket": "ENG-948154",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.compliance.test_storage_compliance.TestStorageCompliance.test_storage_compliance___encryption",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-838221",
+      "jira_ticket": "ENG-1018009",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.api.test_storage_policy.TestStoragePolicy.test_storage_policy___multiple_policies_on_common_entity_via_multiple_categories",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-646494",
+      "jira_ticket": "ENG-1018009",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_cluster_sort___Desc",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964513",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_storage_provisioning_dashboard",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965047",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_widget_element_cluster_instance",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965047",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_widget_element_dashboard_cluster_list",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965047",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.storage_widget.test_storage_provisioning.StorageOverProvisioning.test_widget_element_dashboard_cluster_list___Dashboard",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964513",
+      "jira_ticket": "LICEX-13259",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.default_storage_policy.test_default_storage_policy.TestDSP.test_default_storage_policy",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-491556",
+      "jira_ticket": "ENG-1018009",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.v4.storage_container.test_sdk_sc_stats.TestContainerStatsV4SDK.test_stats",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-984190",
+      "jira_ticket": "ENG-984190",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.rbac.test_storage_policy_rbac.TestStoragePolicyRBAC.test_storage_policy_grbac",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-990060",
+      "jira_ticket": "ENG-990060",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.odata.test_iscsi_list_with_odata_support.TestListWithOdataSupport.test_iscsi_list_with_odata_support_rbac_user",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-893449",
+      "jira_ticket": "ENG-893449",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.external_storage.test_external_storage.TestExternalStorage~~~PureStorage.test_external_storage_pc",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-952516",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "manageability.ui.pc.external_storage.test_external_storage.TestExternalStorage~~~PureStorage.test_external_storage_setup",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-988307",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "manageability.ui.pc.external_storage.test_external_storage.TestExternalStorage~~~DellPowerFlex.test_external_storage_setup",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-952516",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "manageability.ui.pc.external_storage.test_external_storage.TestExternalStorage~~~DellPowerFlex.test_external_storage_pc",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-969979",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.scalability.test_external_storage_scale.TestExternalStorageScale~~~PureStorage.test_scale_io_integrity_snapshot_restore___ei",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018028",
+      "jira_ticket": "ENG-1018028",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.scalability.test_external_storage_scale.TestExternalStorageScale~~~PureStorage.test_scale_io_integrity_snapshot_restore___mixed_ei",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-928916",
+      "jira_ticket": "ENG-1018029",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.scalability.test_external_storage_scale.TestExternalStorageScale~~~PureStorage.test_scale_io_integrity_snapshot_restore___vmotion",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-998680",
+      "jira_ticket": "ENG-998680",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_vg_clone_abs_io_integrity.ExternalStorageABSVGCloneTest~~~PureStorage.test_external_storage_vg_clone_io_integrity___ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-871088",
+      "jira_ticket": "ENG-1015714",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_genesis_ha.TestExternalStorageGenesisHA~~~PureStorage.test_external_storage_genesis_ha___master_down",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018599",
+      "jira_ticket": "ENG-1018599",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_genesis_ha.TestExternalStorageGenesisHA~~~PureStorage.test_external_storage_genesis_ha___stargate_crash",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-979693",
+      "jira_ticket": "ENG-979693",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargate~~~PureStorage.test_data_network_unavailable",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965320",
+      "jira_ticket": "ENG-1002277",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.test_zk_ext_storage.ZookeeperExternalStorage~~~PureStorage.test_zk_data_copy_on_hades_temporarily_unavailable",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-947696",
+      "jira_ticket": "ENG-981737",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.resiliency.test_zk_resiliency_ext_storage.ZookeeperResiliencyExternalStorage~~~PureStorage.test_zk_resiliency_cluster_ops",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018864",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.resiliency.test_zk_resiliency_ext_storage.ZookeeperResiliencyExternalStorage~~~PureStorage.test_zk_resiliency_ensemble_recovery",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-980244",
+      "jira_ticket": "ENG-980244",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.v4.rbac.test_external_storage_v4_api_rbac.TestExternalStorageV4ApiRbac.test_v4_api_rbac",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1008086",
+      "jira_ticket": "ENG-1008086",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.v4.test_external_storage_v4_api.TestExternalStorageV4Api.test_es_v4_api___odata",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-918464",
+      "jira_ticket": "ENG-918464",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.v4.test_external_storage_v4_api.TestExternalStorageV4Api.test_es_v4_api___curd",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-990471",
+      "jira_ticket": "ENG-990471",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.resiliency.test_zk_resiliency_ext_storage.ZookeeperResiliencyExternalStorage~~~DellPowerFlex.test_zk_resiliency_cluster_ops",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018673",
+      "jira_ticket": "ENG-1018673",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.resiliency.test_zk_resiliency_ext_storage.ZookeeperResiliencyExternalStorage~~~DellPowerFlex.test_zk_resiliency_ensemble_recovery",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "cdp.external_storage.castor.test_castor.TestCastor~~~PureStorage.test_external_storage_castor___kConfigFailed_workflow",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "cdp.external_storage.castor.test_castor.TestCastor~~~DellPowerFlex.test_external_storage_castor___kConfigFailed_workflow",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "manageability.ui.pc.external_storage.test_external_storage.TestExternalStorage~~~DellPowerStore.test_external_storage_pc",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-970967",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~PureStorage.test_cassandra_resiliency___network_failures_parallelly_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-989712",
+      "jira_ticket": "ENG-1014830",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.scalability.test_scalability.ExternalStorageScalability~~~DellPowerFlex.test_max_snapshots___max_mappings",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-973697",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~DellPowerStore.test_cassandra_resiliency___network_failures_parallelly_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-984659",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargate~~~DellPowerStore.test_data_network_unavailable",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1002277",
+      "jira_ticket": "ENG-1002277",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate_regression.TestStargateRegression~~~DellPowerStore.test_aos_upgrade_with_external_storage",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-933220",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_genesis_ha.TestExternalStorageGenesisHA~~~DellPowerStore.test_external_storage_genesis_ha___master_down",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018599",
+      "jira_ticket": "ENG-1018599",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_vg_disk_ops.TestExternalStorageVgDiskOps~~~DellPowerStore.test_io_integrity",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-908803",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.castor.test_castor.TestCastor~~~DellPowerStore.test_external_storage_castor___kConfigFailed_workflow",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "cdp.external_storage.curator.test_curator_external_storage.CuratorExternalStorage~~~DellPowerStore.test_deletion_and_stats___ei",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-901901",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.test_zk_ext_storage.ZookeeperExternalStorage~~~DellPowerStore.test_zk_data_copy_on_node_add_removal",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-980398",
+      "jira_ticket": "ENG-1017125",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.zookeeper.test_zk_ext_storage.ZookeeperExternalStorage~~~DellPowerStore.test_zk_data_copy_on_hades_temporarily_unavailable",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-981737",
+      "jira_ticket": "ENG-981737",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargatePowerFlex.test_hades_scini_device_handling",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargatePowerFlex.test_alert_vtree_limit",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "ENG-977794",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargate~~~DellPowerFlex.test_data_network_unavailable",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-860077",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_wlo.TestExternalStorageWLO~~~DellPowerFlex.test_external_storage_volume_limit",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_vg_clone_abs_io_integrity.ExternalStorageABSVGCloneTest~~~DellPowerFlex.test_external_storage_vg_clone_io_integrity___ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "",
+      "match_status": "N/A"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_wlo.TestExternalStorageWLO~~~DellPowerFlex.test_mgmt_network_unavailable",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_external_storage_wlo.TestExternalStorageWLO.test_zombie_volume_cleanup",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargate~~~DellPowerFlex.test_alert_out_of_space",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "ENG-1018031",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargate~~~DellPowerFlex.test_unplanned_delete_external_volume",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-777350",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.test_stargate.TestStargateDisklessSetup.test_ahv_diskless_setup",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.blockstore.infrastructure.test_blockstore_infrastructure.TestBlockstoreInfrastructure~~~nvme_serviceability.test_blockstore_remove_add_disk___hotplug",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-972614",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.compute-storage.ahv.test_ahv_compute_ahv_storage_only.TestAHVComputeAHVStorageOnly.test_ahv_co_ahv_storage_host_remove_add_integrity_non_svm_poweroff",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-584034",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.rf.test_sp_rf.TestSPRF.test_rf___RF",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-972840",
+      "jira_ticket": "ENG-972840",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.rf.test_sp_rf.TestSPRF.test_rf___node_offline_rebuild_disk_balancing_ilm_RF3_SP",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-924286",
+      "jira_ticket": "ENG-924286",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.blockstore.xmount.test_xmount.XmountTest.test_xmount___ltp",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-973335",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.curator.test_curator_external_storage.CuratorExternalStorage~~~DellPowerFlex.test_deletion_and_stats___ei",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977794",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_crash.CrashTest~~~nvme_serviceability.test_all_hypervisors_crash",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1004648",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.all_nvme_support.test_all_nvme_support.TestAllNvmeSupport.test_disk_remove_add",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-953468",
+      "jira_ticket": "ENG-1017071",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.blockstore.infrastructure.test_blockstore_infrastructure.TestBlockstoreInfrastructure.test_blockstore_remove_add_node",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1018864",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite.test_curator_gold_suite.CuratorGoldSuiteTest.test_gold___all",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-929782",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zookeeper_containerization.test_zookeeper_containerization.ZookeeperContainerization.test_zookeeper_pods_smsp_ops",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-997970",
+      "jira_ticket": "ENG-997970",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.adaptive_rf3.io_integrity.test_adaptive_rf3.AdaptiveRF3IOIntegrity.test_adaptive_rf3___disk_removal_and_node_offline_parallel_with_encryption",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-929782",
+      "jira_ticket": "ENG-929782",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_from_one_to_four_node_with_io_integrity___witness_rpc",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-963521",
+      "jira_ticket": "ENG-963521",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "manageability.api.enhanced_pc_rbac.storage_containers.test_rbac_storage_containers.TestRbacStorageContainers.test_rbac_storage_containers",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-760610",
+      "jira_ticket": "ENG-1009395",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.api.enhanced_pc_rbac.volume_groups.test_rbac_volume_groups.TestRbacVolumeGroups.test_rbac_volume_group",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009395",
+      "jira_ticket": "ENG-1009395",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.negative.test_vg_v4_api_negative.TestVGV4ApiNegative.test_invalid_category_operation",
+      "regression_owner": "Suryaprabha",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-994196",
+      "jira_ticket": "ENG-994196",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.test_vg_v4_api.TestVGV4Api.test_vg_external_attachment___iqn_nqn",
+      "regression_owner": "Suryaprabha",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-939063",
+      "jira_ticket": "ENG-939063",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.negative.test_vg_v4_api_negative.TestVGV4ApiNegative.test_invalid_external_attachment_create___iqn_nqn",
+      "regression_owner": "Suryaprabha",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-939063",
+      "jira_ticket": "ENG-939063",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "infrastructure.network_segmentation.test_cluster_ops.NetworkSegmentationWorkFlows~~~data_in_transit.test_create",
+      "regression_owner": "Suryaprabha",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-778107",
+      "jira_ticket": "ENG-1005095",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity_ft2___ei_gflags",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-911534",
+      "jira_ticket": "ENG-1018033",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest~~~Inline_EC.test_io_integrity_ft2___node_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-571011",
+      "jira_ticket": "ENG-1018034",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.encryption.test_sp_encryption.TestSPEncryption.test_encryption___stargate_curator_encryption_always_not_on",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "AUTO-27813",
+      "jira_ticket": "ENG-1018009",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.blockstore.xmount.test_xmount.XmountTest.test_xmount___io_integrity",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-983045",
+      "jira_ticket": "ENG-1015853",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.enforceftc.test_oru.ORUTest.test_oru___domain_failure_EI",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-449267",
+      "jira_ticket": "ENG-1018252",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.erasure_recode.test_erasure_recode_io_integrity.ECRecodeIOIntegrityTest.test_io_integrity___node_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-911534",
+      "jira_ticket": "ENG-911534",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed.test_mixed_ft2",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1016320",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTestWithIOintegrity.test_io_integrity___with_zk_migration_follower",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1015871",
+      "jira_ticket": "ENG-1015868",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.power_cycling.test_io_integrity_power_cycling.PowerCyclingIOIntegrityTest.test_io_integrity___node_power_cycle",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-985766",
+      "jira_ticket": "ENG-985766",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.enforceftc.test_ftc_change.FTCChange.test_entity_removal",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-998408",
+      "jira_ticket": "ENG-1012486",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest~~~RF1_Support.test_gold___disk_removal",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-788212",
+      "jira_ticket": "ENG-788212",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest~~~RF1_Support.test_gold___disk_bad",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-788212",
+      "jira_ticket": "ENG-788212",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.counter.fio.test_fio_counters.CountersFIOTest.test_fio_end_to_end",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-693801",
+      "jira_ticket": "ENG-1007583",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.copyblockmap.test_large_vdisk_copy_up.LargeVdiskCopyUp.test",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-965248",
+      "jira_ticket": "ENG-965248",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTestWithIOintegrity.test_io_integrity___with_zk_not_migrate_when_died_short_period",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-855395",
+      "jira_ticket": "ENG-1015868",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTest.test_zk_migration_destination_zk_monitor_died",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-987693",
+      "jira_ticket": "ENG-987693",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTestWithIOintegrity.test_io_integrity___with_zk_migration_random",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-676145",
+      "jira_ticket": "ENG-1015766",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.api.enhanced_pc_rbac.containers.test_rbac_containers.TestRbacContainers.test_rbac_containers",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009395",
+      "jira_ticket": "ENG-1009395",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.error_injection.test_ei.TestStoragePolicyErrorInjection.test_storage_policy___create_random",
+      "regression_owner": "Shilpa",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-646494",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTest.test_zk_migration_random",
+      "regression_owner": "Swapnil",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-813036",
+      "jira_ticket": "ENG-987693",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.vdiskpp.test_vdisk_plus_plus.VdiskPP.test_vdiskpp",
+      "regression_owner": "Sudharshan",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-401856",
+      "jira_ticket": "ENG-1016531",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_scalability.test_zk_scalability.ZookeeperScalability.test_zk_sessions_at_scale",
+      "regression_owner": "Swapnil",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-1018864",
+      "jira_ticket": "ENG-987693",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.hardware.cluster.rack_awareness.test_rack_awareness.RackAwarenessOptimizedTestUI.test_rack_awareness_rf2_optimized",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1017279",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.abs.test_shared_vg_abs_io_integrity.ABSSharedVGTest.test_shared_vg_io_integrity___upgrade_esx",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "SMOKE-1088",
+      "jira_ticket": "SMOKE-1088",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.qos_policy.upgrade.test_qos_policy_upgrade.TestQOSPolicyUpgrade.test_policy_upgrade___esx",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-770736",
+      "jira_ticket": "ENG-1015511",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.encryption.test_io_integrity_encryption_upgrade.EncryptionUpgradeIOIntegrityTest.test_encryption_io_integrity_with_upgrade",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009819",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.curator.PNO_Resiliency.test_rebuild.RebuildPNO.test_rebuild_during_aos_upgrade___delayed",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-700482",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest.test_gold___cluster_upgrade_with_disk_balancing",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-676938",
+      "jira_ticket": "ENG-1016785",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.PNO_Resiliency.test_rebuild.RebuildPNO.test_rebuild_during_aos_upgrade___immediate",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-680252",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest.test_gold___cluster_upgrade_and_bg_task_retention",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-956173",
+      "jira_ticket": "ENG-956173",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.curator.PNO_Resiliency.test_rebuild.RebuildPNO.test_rebuild_during_aos_upgrade___delayed_override_expected_downtime",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-575064",
+      "jira_ticket": "ENG-1016762",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite.test_curator_gold_suite.CuratorGoldSuiteTest.test_gold___planned_maintenance",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-716401",
+      "jira_ticket": "",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.hades.nvme_serviceability.test_nvme_serviceability.TestNvmeServiceability.test_cluster_upgrade",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-981137",
+      "jira_ticket": "ENG-1016187",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.hades.hawk_armor.test_hawk_armor.TestHawkArmor.test_hawk_armor_aos_upgrade_with_disk_operations",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-968862",
+      "jira_ticket": "ENG-1016208",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.compute-storage.ahv.test_ahv_compute_ahv_storage_only.TestAHVComputeAHVStorageOnly.test_ahv_co_ahv_storage_only_mixed_ei_snapshot_integrity",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-974894",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.zookeeper.zk_migration.test_zk_migration.ZookeeperMigrationTest.test_zk_migration_source_zk_monitor_died",
+      "regression_owner": "Swapnil",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-1004648",
+      "jira_ticket": "ENG-1007583",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.rf_transition.test_ec_ctr_rf_transition.ECContainerRFChangeIntegrity~~~Inline_EC.test_ec_container_rf_change",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-852523",
+      "jira_ticket": "ENG-1018038",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.home_page.test_storage_summary_widget.StorageSummaryWidgetTest.test_storage_summary_widget___host_down_node_aware_rf2",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-998495",
+      "jira_ticket": "ENG-1014596",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.home_page.test_storage_summary_widget.StorageSummaryWidgetTest.test_storage_summary_widget___disk_remove_block_aware_rf2",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-963807",
+      "jira_ticket": "ENG-963807",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.home_page.test_storage_summary_widget.StorageSummaryWidgetTest.test_storage_summary_widget___increase_cluster_rf_node_aware",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-998495",
+      "jira_ticket": "ENG-963807",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.home_page.test_storage_summary_widget.StorageSummaryWidgetTest.test_storage_summary_widget___increase_cluster_rf_rack_aware",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-963807",
+      "jira_ticket": "ENG-963807",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.test_vg_v4_api.TestVGV4Api~~~V40a3.test_vg_upgrade___v4_to_v4",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-722409",
+      "jira_ticket": "ENG-949538",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.volume_group.test_vg_v4_api.TestVGV4Api~~~V40a3.test_vg_upgrade___non_v4_to_v4",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-694826",
+      "jira_ticket": "ENG-949538",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.v4.storage_container.test_sdk_sc_crud.TestContainerV4SDK.test_sc_crud",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "AUTO-27813",
+      "jira_ticket": "AUTO-27813",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.node_down.test_ec_node_down_integrity.ECNodeDownIntegrityTest.test_ec_node_down_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-964511",
+      "jira_ticket": "ENG-964511",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.vmotion.test_ec_vmotion.ECVmotionIOIntegrityTest~~~Inline_EC.test_io_integrity",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-731818",
+      "jira_ticket": "ENG-1016320",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~AES_Brownfield.test_mixed_snapshot___ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-825892",
+      "jira_ticket": "ENG-1017063",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.aesdb_corrupt.test_erasure_aesdb_corrupt.ErasureAESDBCorrupt.test_erasure_aesdb_corrupt___corrupt_sstable_block_curator_test",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-631497",
+      "jira_ticket": "ENG-955432",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.vmotion.test_ec_vmotion.ECVmotionIOIntegrityTest~~~Inline_EC.test_io_integrity_snapshot",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "",
+      "jira_ticket": "ENG-1016777",
+      "match_status": ""
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.node_down.test_ec_node_down_integrity.ECNodeDownIntegrityTest.test_ec_node_down_integrity___erasure_two_blocks_down",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-934423",
+      "jira_ticket": "ENG-998408",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.aesdb_corrupt.test_erasure_aesdb_corrupt.ErasureAESDBCorrupt.test_erasure_aesdb_corrupt___corrupt_sstable_block_curator_test_ft2",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-1016775",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.stargate.scalability.test_external_storage_scale.TestExternalStorageScale~~~PureStorage.test_scale_io_integrity_snapshot_restore___remove_add_node",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-934423",
+      "jira_ticket": "ENG-1018043",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~PureStorage.test_cassandra_resiliency___simultaneous_failure_of_active_nodes_with_multiple_metadata_disks_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-995880",
+      "jira_ticket": "ENG-1017118",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~PureStorage.test_cassandra_resiliency___simultaneous_removal_of_active_nodes_with_multiple_metadata_disks_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-995880",
+      "jira_ticket": "ENG-994359",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~PureStorage.test_cassandra_resiliency___active_node_removals_serially_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-914649",
+      "jira_ticket": "ENG-1017084",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.curator.test_curator_external_storage.CuratorExternalStorage~~~PureStorage.test_deletion_and_stats___ei",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-901901",
+      "jira_ticket": "ENG-901901",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.curator.test_curator_external_storage.CuratorExternalStorage~~~PureStorage.test_large_file_ping_pong",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-934423",
+      "jira_ticket": "ENG-974894",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.curator.test_curator_external_storage.CuratorExternalStorage~~~PureStorage.test_hosting_swarm___ei",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-846359",
+      "jira_ticket": "ENG-1018912",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.scalability.test_scalability.ExternalStorageScalability~~~PureStorage.test_max_snapshots___max_mappings",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-977050",
+      "jira_ticket": "ENG-1014828",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.external_storage.scalability.test_scalability.ExternalStorageScalability~~~PureStorage.test_volume_churn",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1004648",
+      "jira_ticket": "ENG-1014828",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.external_storage.resiliency.test_cassandra_resiliency.TestCassandraResiliency~~~DellPowerStore.test_cassandra_resiliency___active_node_removals_parallelly_5nodes_with_3active_nodes",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-989197",
+      "jira_ticket": "ENG-1017748",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.copyblockmap.test_sever_long_chains.SeverLongChainTest~~~PureStorage.test_long_chain_severing",
+      "regression_owner": "Sudharshan",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-1004648",
+      "jira_ticket": "ENG-1004648",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.abs.test_shared_vg_abs_io_integrity.ABSSharedVGTest~~~ABS_Segmentation_multiple_dsip.test_shared_vg_io_integrity___upgrade",
+      "regression_owner": "Thanuja",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-706659",
+      "jira_ticket": "ENG-1016756",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.aes.brownfield.test_aes_brownfield.AESBrownfield.test_aes_brownfield_upgrade",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-968649",
+      "jira_ticket": "ENG-968649",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.adaptive_rf3.io_integrity.test_adaptive_rf3.AdaptiveRF3IOIntegrity.test_adaptive_rf3___cluster_upgrade",
+      "regression_owner": "Unknown user",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-628580",
+      "jira_ticket": "ENG-1018245",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.curator.goldsuite_iointegrity.test_goldsuite.CuratorGoldSuiteTest~~~RF1_Support.test_gold___disk_diagnostic_failure",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-580810",
+      "jira_ticket": "ENG-1018628",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.mixed_io_integrity.test_mixed.TestMixed~~~AES_Brownfield.test_mixed_ft2___ei",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1016775",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "manageability.ui.playwright.cdp.pe.home_page.test_storage_summary_widget.StorageSummaryWidgetTest.test_storage_summary_widget___disk_remove_rack_aware_rf2",
+      "regression_owner": "Unknown user",
+      "status": "Warning",
+      "triage_genie_ticket": "ENG-964887",
+      "jira_ticket": "ENG-1014596",
+      "match_status": "Unmatched"
+    }
+  ],
+  "triage_summary": {
+    "total_failed_warning_count": 247,
+    "triaged_count": 211,
+    "triage_genie_count": 205,
+    "total_triage_genie_count": 235,
+    "triage_completed_percent": 85.4,
+    "triage_genie_percent": 97.2,
+    "total_triage_genie_percent": 95.1,
+    "matched_count": 74,
+    "unmatched_count": 131,
+    "matched_percent": 36.1,
+    "unmatched_percent": 63.9
+  }
+}

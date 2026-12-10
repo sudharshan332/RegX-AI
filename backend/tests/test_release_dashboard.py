@@ -49,6 +49,202 @@ class ReleaseDashboardColorTests(unittest.TestCase):
         self.assertEqual(feat["handed_over"], 0)
         self.assertEqual(feat["total"], 2)
 
+    def test_regression_owned_official_lst_counts_as_handover(self):
+        data = rd.build_dashboard([
+            _row(
+                "cdp.stargate.encryption.aes_xts.test_aes_xts_encryption_upgrade."
+                "TestAesXtsEncryptionUpgrade.test_enable_sw_dare_then_upgrade___janus",
+                [FEAT],
+                status="Succeeded",
+            ),
+        ], "7.7")
+        self.assertEqual(data["feats"][0]["handed_over"], 0)
+        owned = (
+            "test_sets/milestones/7.7/CDP/FunctionalTest/REGRESSION/onprem/"
+            "Regression_team_owned_lst"
+        )
+        lst = owned + "/regression.cdp_nutest_official_data_intransit_encryption.lst"
+        text = (
+            '"cdp.stargate.encryption.aes_xts.test_aes_xts_encryption_upgrade.'
+            'TestAesXtsEncryptionUpgrade.test_enable_sw_dare_then_upgrade___janus",\n'
+        )
+
+        tree = {
+            "test_sets/milestones/7.7": [("CDP", True)],
+            "test_sets/milestones/7.7/CDP": [("FunctionalTest", True)],
+            "test_sets/milestones/7.7/CDP/FunctionalTest": [("FEATS", True), ("REGRESSION", True)],
+            "test_sets/milestones/7.7/CDP/FunctionalTest/REGRESSION": [("onprem", True)],
+            "test_sets/milestones/7.7/CDP/FunctionalTest/REGRESSION/onprem": [("Regression_team_owned_lst", True)],
+            owned: [("regression.cdp_nutest_official_data_intransit_encryption.lst", False)],
+        }
+
+        def list_entries(folder, branch, token):
+            self.assertEqual(branch, "ganges-7.7-stable")
+            return [
+                {"name": name, "path": folder + "/" + name, "isDirectory": is_dir}
+                for name, is_dir in tree.get(folder, [])
+            ]
+
+        def read_file(path, branch, token, limit=8000):
+            self.assertEqual(path, lst)
+            return text
+
+        rd.attach_regression_lst_handover(
+            data, list_entries=list_entries, read_file=read_file, token="tok",
+        )
+        feat = data["feats"][0]
+        self.assertEqual(feat["handed_over"], 1)
+        self.assertTrue(feat["tests"][0]["in_regression"])
+        self.assertEqual(feat["color"], "green")
+
+    def test_owned_lst_scan_keeps_only_cdp_nutest_official_files(self):
+        root = "test_sets/milestones/7.6/CDP"
+        reg = root + "/REGRESSION"
+
+        def list_entries(folder, branch, token):
+            if folder == "test_sets/milestones/7.6":
+                return [{"name": "CDP", "path": root, "isDirectory": True}]
+            if folder == root:
+                return [
+                    {"name": "FEATS", "path": root + "/FEATS", "isDirectory": True},
+                    {"name": "REGRESSION", "path": reg, "isDirectory": True},
+                ]
+            if folder == reg:
+                return [
+                    {"name": "draft.lst", "path": reg + "/draft.lst", "isDirectory": False},
+                    {"name": "regression.official.lst", "path": reg + "/regression.official.lst", "isDirectory": False},
+                    {
+                        "name": "regression.cdp_nutest_official_core.lst",
+                        "path": reg + "/regression.cdp_nutest_official_core.lst",
+                        "isDirectory": False,
+                    },
+                    {
+                        "name": "Regression_cdp_nutest_official_extra.lst",
+                        "path": reg + "/Regression_cdp_nutest_official_extra.lst",
+                        "isDirectory": False,
+                    },
+                ]
+            return []
+
+        paths = rd.regression_owned_lst_paths(root, "ganges-7.6-stable", "tok", list_entries, milestone="7.6")
+        self.assertEqual(paths, [
+            reg + "/regression.cdp_nutest_official_core.lst",
+            reg + "/Regression_cdp_nutest_official_extra.lst",
+        ])
+
+    def test_each_release_finds_official_lst_in_its_own_layout(self):
+        layouts = {
+            "7.6": "test_sets/milestones/7.6/CDP/REGRESSION/regression.cdp_nutest_official_a.lst",
+            "7.6.1": "test_sets/milestones/7.6.1/CDP/REGRESSION/regression.cdp_nutest_official_a.lst",
+            "7.7": (
+                "test_sets/milestones/7.7/CDP/FunctionalTest/REGRESSION/onprem/"
+                "Regression_team_owned_lst/regression.cdp_nutest_official_a.lst"
+            ),
+            "master": (
+                "test_sets/milestones/master/cdp/REGRESSION/onprem/"
+                "Regression_team_owned_lst/Regression_cdp_nutest_official_a.lst"
+            ),
+            "7.5.2": (
+                "test_sets/milestones/7.5.2/cdp/onprem/"
+                "Regression_team_owned_lst/regression.cdp_nutest_official_a.lst"
+            ),
+        }
+
+        def list_entries_for(target):
+            parts = target.split("/")
+            folders = {"/".join(parts[:i]): [] for i in range(1, len(parts))}
+
+            def add(path, name, is_dir):
+                folders.setdefault(path, []).append(
+                    {"name": name, "path": path + "/" + name, "isDirectory": is_dir}
+                )
+
+            for i in range(1, len(parts) - 1):
+                add("/".join(parts[:i]), parts[i], True)
+            add("/".join(parts[:-1]), parts[-1], False)
+
+            def list_entries(folder, branch, token):
+                return folders.get(folder, [])
+
+            return list_entries
+
+        for milestone, path in layouts.items():
+            branch = rd._handover_branch(milestone)
+            root = "test_sets/milestones/%s/cdp" % milestone
+            found = rd.regression_owned_lst_paths(
+                root, branch, "tok", list_entries_for(path), milestone=milestone,
+            )
+            self.assertEqual(found, [path], milestone)
+            if milestone == "7.6.1":
+                self.assertEqual(branch, "ganges-7.6-stable")
+
+    def test_761_uses_76_branch_and_761_folder_only(self):
+        root = "test_sets/milestones/7.6.1/CDP"
+        seen = []
+
+        def list_entries(folder, branch, token):
+            seen.append((folder, branch))
+            if folder == "test_sets/milestones/7.6.1":
+                return [{"name": "CDP", "path": root, "isDirectory": True}]
+            if folder == root:
+                return [
+                    {"name": "FEATS", "path": root + "/FEATS", "isDirectory": True},
+                    {"name": "REGRESSION", "path": root + "/REGRESSION", "isDirectory": True},
+                ]
+            if folder == root + "/REGRESSION":
+                owned = folder + "/Regression_team_owned_lst"
+                return [{"name": "Regression_team_owned_lst", "path": owned, "isDirectory": True}]
+            if folder.endswith("Regression_team_owned_lst"):
+                return [{
+                    "name": "regression.official.lst",
+                    "path": folder + "/regression.official.lst",
+                    "isDirectory": False,
+                }]
+            return []
+
+        data = rd.build_dashboard(
+            [_row("cdp.a.Test.t1", [root + "/FEATS/FEAT-1/suite.lst"])],
+            "7.6.1",
+            root=root,
+            branch="ganges-7.6-stable",
+        )
+        rd.attach_regression_lst_handover(
+            data, list_entries=list_entries, read_file=lambda *a, **k: "", token="tok",
+        )
+        self.assertTrue(seen)
+        self.assertTrue(all(branch == "ganges-7.6-stable" for _, branch in seen))
+        self.assertTrue(all(folder.startswith("test_sets/milestones/7.6.1") for folder, _ in seen))
+        self.assertFalse(any(folder.endswith("/FEATS") or "/FEATS/" in folder for folder, _ in seen))
+        self.assertFalse(any("/milestones/7.6/" in folder for folder, _ in seen))
+
+    def test_official_lst_search_stays_on_this_milestone(self):
+        query = rd.official_lst_search_query(
+            rd._REPO, "ganges-7.6-stable", "test_sets/milestones/7.6",
+        )
+        self.assertIn("rev:ganges-7.6-stable", query)
+        self.assertIn("test_sets/milestones/7\\.6/", query)
+        self.assertNotIn("7.6.1", query)
+
+        def fake_graphql(query_text, variables, token):
+            return {"search": {"results": {"results": [
+                {"file": {"path": "test_sets/milestones/7.6/CDP/REGRESSION/regression.cdp_nutest_official_a.lst"}},
+                {"file": {"path": "test_sets/milestones/7.6.1/CDP/REGRESSION/regression.cdp_nutest_official_a.lst"}},
+                {"file": {"path": "test_sets/milestones/7.6/CDP/REGRESSION/draft.lst"}},
+            ]}}}
+
+        original = rd._graphql
+        rd._graphql = fake_graphql
+        try:
+            paths = rd.search_official_regression_lsts(
+                "test_sets/milestones/7.6/CDP", "ganges-7.6-stable", "tok", milestone="7.6",
+            )
+        finally:
+            rd._graphql = original
+        self.assertEqual(
+            paths,
+            ["test_sets/milestones/7.6/CDP/REGRESSION/regression.cdp_nutest_official_a.lst"],
+        )
+
     def test_black_when_handover_is_partial(self):
         data = rd.build_dashboard([
             _row("cdp.a.Test.t1", [FEAT, REG], status="Succeeded"),

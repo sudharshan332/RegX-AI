@@ -1,0 +1,203 @@
+{
+  "generated_time": "2026-11-26T08:19:03.734600",
+  "tag": "7.6.1_Smart_Qual",
+  "task_ids": [
+    "6b0692d98e79cea632ee7fce",
+    "6b066f1b8e79ceaaa8feab06",
+    "6b0669cbb5e47550fa446ecb",
+    "6b066905b5e47550fa446e7b",
+    "6b0649402bc0c44b3086c2c6",
+    "6b0648e08e79ce9140e104af",
+    "6b0648cfd24d82a08f3f4ab7",
+    "6b0562bfb5e4751e38f0c983",
+    "6b056087d24d8275303580cd",
+    "6b055b71b5e4751e47ee320b",
+    "6b055b42d24d82752f5be3f9",
+    "6b0555b7b5e4751e3a44be75",
+    "6b05251bd24d827532edaefa",
+    "6b0524f98e79ce9c3b769283",
+    "6b0524ded24d82752d9c17d2",
+    "6b04e0572bc0c41a30922da9",
+    "6b01c49a8e79ce4f008b3f29",
+    "6b002af98e79ceefe74c1e6c",
+    "6b002af7b5e4756d3c4318d4",
+    "6b0029f0b5e4756d270673a7",
+    "6b0029f02bc0c4685b6de563",
+    "6b0029f02bc0c4685b6de561",
+    "6b00141ab5e4756d39bab160",
+    "6b0013f98e79ceefff473235",
+    "6affc10d8e79ceefe881f7ba",
+    "6affc0d88e79ce5173d36834",
+    "6affc0c1d24d82e285dc41e8",
+    "6aff2746d24d82b76ab97c67",
+    "6aff26d22bc0c434cfd358a9",
+    "6aff26c8b5e47539bb859e56",
+    "6afe9fb5b5e47539b624f10e",
+    "6afe9f8d2bc0c434bb5c8a3f",
+    "6afe98b58e79ceefed57b752",
+    "6afe98b4d24d82b77b0f4d17",
+    "6afe98b4d24d82b77388d992",
+    "6afe98b48e79cef0020b6ffc",
+    "6afe98b3d24d82b774f504e7",
+    "6afe98b3b5e47539b0c9e189",
+    "6afe98b38e79ceefed57b745",
+    "6afe98b32bc0c434d4e03e56",
+    "6afe98b32bc0c434bfa55747",
+    "6afe98b2d24d82b7791c0f50",
+    "6afe98b2b5e47539acb0d7cc",
+    "6afe98b28e79ceefed57b717",
+    "6afe98b28e79ceefe88193bf",
+    "6afe98b28e79ce4b3f47b043",
+    "6afe98b28e79ce35ec264b22",
+    "6afe98b1d24d82b7724fd25b",
+    "6afe98b18e79ceeffefdb5e5",
+    "6afe98b12bc0c434d18a56c6",
+    "6afe98b12bc0c434cfd32acf",
+    "6afe98b12bc0c434c454f17d",
+    "6afe98b02bc0c434c76805f7"
+  ],
+  "tag_extra_task_ids": [],
+  "testcases": [
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node.RoboAddNodeToOneNodeTest.test_robo_add_node_to_one_node___normal_witness",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-978567",
+      "jira_ticket": "ENG-978567",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "robo.robo_add_remove_node.test_robo_add_node_with_io_integrity.RoboAddNodeWithIOIntegrityTest.test_robo_add_node_to_one_node_with_io_integrity",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-978567",
+      "jira_ticket": "ENG-978567",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.single_node_backup.test_single_node_backup.SNBRetrieveTest.test_retrieve_snapshot_from_snb_cluster___ei",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-999002",
+      "jira_ticket": "ENG-998680",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.single_node_backup.test_single_node_backup.SNBRetrieveTest.test_snb_cluster_hdd_removal",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009819",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.compliance.test_storage_compliance.TestStorageCompliance.test_storage_compliance___throttling",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-944188",
+      "jira_ticket": "AUTO-27813",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.aesdb_corrupt.test_erasure_aesdb_corrupt.ErasureAESDBCorrupt.test_erasure_aesdb_corrupt___truncate_sstable",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009819",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.storage_policy.io_integrity.test_sp_io_integrity.TestSPIntegrity.test_storage_policy_integrity___snapshot_with_EI",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-990073",
+      "jira_ticket": "ENG-990073",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.qos_policy.vm_throttling.test_qos_policy.TestQOSPolicy.test_policy_advance___clone_esx",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "AUTO-27813",
+      "jira_ticket": "AUTO-27813",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.redhat_guest_cluster.test_rhel_guest_cluster.RHELGuestClusterTest.test_rhel_cluster_io_integrity___direct_attach_vg_with_vglb_vmotion",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1007445",
+      "jira_ticket": "ENG-1007445",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.enforceftc.test_ftc_change.FTCChange.test_entity_removal",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-997336",
+      "jira_ticket": "ENG-1012486",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.vmotion.test_vmotion.VmotionIOIntegrityTest~~~AES.test_mixed_snapshot___ei_ec",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1009819",
+      "jira_ticket": "ENG-1009819",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.erasure_code.power_cycling.test_ec_power_cycle_io_integrity.ECPowerCycleIOIntegrityTest~~~Inline_EC.test_io_integrity_node_power_cycle",
+      "regression_owner": "Shilpa",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-764076",
+      "jira_ticket": "ENG-990073",
+      "match_status": "Unmatched"
+    },
+    {
+      "testcase_name": "cdp.stargate.flash_mode.common_tests.test_data_residence.DataResidenceTests.test_data_residence",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-948476",
+      "jira_ticket": "ENG-948476",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.stargate.aes.brownfield.test_aes_brownfield.AESBrownfield.test_aes_brownfield___conversionOP_EI_with_AIO_delay",
+      "regression_owner": "Sudharshan",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-968649",
+      "jira_ticket": "ENG-968649",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cassandra_medusa.one_node_one_disk_or_two_disk_ft_tests.io_integrity.test_cassandra_1n1d_2d_ft_with_io_integrity.CassandraOneNodeOneDiskOrTwoDiskFtTest.test_cassandra_1n1d_2d_ft_cluster___verify_disk_removal_forwarding_1",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-784238",
+      "jira_ticket": "ENG-784238",
+      "match_status": "Matched"
+    },
+    {
+      "testcase_name": "cdp.hades.all_nvme_support.test_all_nvme_support.TestAllNvmeSupport.test_rolling_reboot",
+      "regression_owner": "Swapnil",
+      "status": "Failed",
+      "triage_genie_ticket": "ENG-1001833",
+      "jira_ticket": "ENG-956362",
+      "match_status": "Unmatched"
+    }
+  ],
+  "triage_summary": {
+    "total_failed_warning_count": 16,
+    "triaged_count": 16,
+    "triage_genie_count": 16,
+    "total_triage_genie_count": 16,
+    "triage_completed_percent": 100.0,
+    "triage_genie_percent": 100.0,
+    "total_triage_genie_percent": 100.0,
+    "matched_count": 11,
+    "unmatched_count": 5,
+    "matched_percent": 68.8,
+    "unmatched_percent": 31.2
+  }
+}

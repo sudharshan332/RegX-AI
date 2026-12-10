@@ -156,6 +156,91 @@ function TicketLinks({ tickets }) {
   );
 }
 
+function MilestoneCoverage({ coverage, onUseSuggestion }) {
+  const [open, setOpen] = useState(false);
+  if (!coverage || !coverage.milestone_message) return null;
+  const tests = Array.isArray(coverage.tests) ? coverage.tests : [];
+  const given = new Set((coverage.present_in_given_lst || []).map((name) => String(name || "").trim()));
+  return (
+    <div style={{ marginTop: "10px", paddingTop: "8px", borderTop: "1px solid #e2e8f0", fontSize: "12px", color: "#0f172a" }}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontWeight: 600, fontSize: "12px", color: "#0f172a", textAlign: "left" }}
+      >
+        {open ? "▾" : "▸"} {coverage.milestone_message}
+      </button>
+      {open && coverage.suggested_lst_file && (
+        <div style={{ margin: "8px 0" }}>
+          Suggested LST:{" "}
+          <button
+            type="button"
+            onClick={() => onUseSuggestion && onUseSuggestion(coverage.suggested_lst_file)}
+            style={{ background: "none", border: "none", color: "#1d4ed8", cursor: "pointer", padding: 0, fontSize: "12px", textAlign: "left" }}
+          >
+            {coverage.suggested_lst_file}
+          </button>
+        </div>
+      )}
+      {open && tests.length > 0 && (
+        <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "8px" }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
+              <th style={{ padding: "6px 8px" }}>Testcase</th>
+              <th style={{ padding: "6px 8px", width: "90px" }}>In folder</th>
+              <th style={{ padding: "6px 8px" }}>LST file</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tests.map((row) => (
+              <tr key={row.test_name} style={{ borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
+                <td style={{ padding: "6px 8px", wordBreak: "break-word" }}>
+                  {row.test_name}
+                  {given.has(row.test_name) && (
+                    <div style={{ color: "#166534", marginTop: "2px" }}>Already in the given LST</div>
+                  )}
+                </td>
+                <td style={{ padding: "6px 8px", fontWeight: 700, color: row.present ? "#047857" : "#b45309", whiteSpace: "nowrap" }}>
+                  {row.present ? "Yes" : "No"}
+                </td>
+                <td style={{ padding: "6px 8px", color: "#475569", wordBreak: "break-all", whiteSpace: "pre-wrap" }}>
+                  {row.present ? (row.lst_files || []).join("\n") : "Not in this milestone folder"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function splitBugTypes(bugType) {
+  return String(bugType || "").split(",").map((bt) => bt.trim()).filter(Boolean);
+}
+
+function isProductBugLabel(label) {
+  const btLower = String(label || "").toLowerCase();
+  return btLower.includes("product bug") || (btLower.includes("product") && btLower.includes("bug") && !btLower.includes("test"));
+}
+
+function isTestBugLabel(label) {
+  const btLower = String(label || "").toLowerCase();
+  return btLower.includes("test bug") || btLower.includes("testbed");
+}
+
+function isEnvironmentBugLabel(label) {
+  return String(label || "").toLowerCase().includes("environment");
+}
+
+/** Product Bug is enough. A Test Bug beside it does not block. Environment still blocks. */
+function bugTypesAllowHandover(bugType) {
+  const bugTypes = splitBugTypes(bugType);
+  if (!bugTypes.length) return false;
+  if (bugTypes.some(isEnvironmentBugLabel)) return false;
+  return bugTypes.some(isProductBugLabel);
+}
+
 function formatLstAddSummary(toAdd, alreadyPresent) {
   const added = Array.isArray(toAdd) ? toAdd : [];
   const already = Array.isArray(alreadyPresent) ? alreadyPresent : [];
@@ -406,6 +491,7 @@ export default function Handover() {
   const [handoverValidation, setHandoverValidation] = useState(null);
   const [handoverValidating, setHandoverValidating] = useState(false);
   const [handoverTicketsExtra, setHandoverTicketsExtra] = useState("");
+  const [updateHandoverTicket, setUpdateHandoverTicket] = useState(false);
   const [handoverReviewers, setHandoverReviewers] = useState("");
   const [handoverCrPreviewOpen, setHandoverCrPreviewOpen] = useState(false);
   const [handoverCrSubject, setHandoverCrSubject] = useState("Testcase Handover");
@@ -503,8 +589,6 @@ export default function Handover() {
       const v = (f || "").trim();
       if (v) set.add(v);
     });
-    const current = (handoverCreateLstFile || "").trim();
-    if (current) set.add(current);
     return Array.from(set);
   };
 
@@ -585,7 +669,7 @@ export default function Handover() {
     }
     const cacheKey = `${branch}::${[...test_names].sort().join("|")}`;
     const cached = handoverLstSuggestCacheRef.current.get(cacheKey);
-    if (cached) {
+    if (cached && silent) {
       setHandoverLstSuggestion(cached);
       return;
     }
@@ -1001,15 +1085,15 @@ export default function Handover() {
       }
       if (Object.keys(results).length > 0) setHandoverJiraTicketValidation(results);
 
-      // Track which test cases have all their tickets validated as Product Bugs
-      // NOTE: Extra tickets (handoverTicketsExtra) are NOT included in this check - they are kept separate
+      // A test passes when at least one ticket is a Product Bug.
+      // A Test Bug ticket on the same test does not fail validation.
       const validatedProductBugTests = new Set();
       Object.entries(ticketsByTest).forEach(([testName, testTickets]) => {
-        const allValid = testTickets.length > 0 && testTickets.every((ticket) => {
+        const hasProductBug = testTickets.some((ticket) => {
           const validation = results[ticket.toUpperCase()];
           return validation && validation.valid === true;
         });
-        if (allValid) {
+        if (hasProductBug) {
           validatedProductBugTests.add(testName);
         }
       });
@@ -1074,12 +1158,18 @@ export default function Handover() {
     setHandoverValidation(null);
     setHandoverCrResult(null);
     try {
+      const test_names = getSelectedHandoverTests().slice(0, 20);
       const responses = await Promise.all(
-        lst_files.map((lst_file) =>
+        lst_files.map((lst_file, idx) =>
           api.post(
             VALIDATE_LST_API,
-            { branch, lst_file, repo_name: "nugerrit.ntnxdpro.com/nutest-py3-tests" },
-            { timeout: 30000 }
+            {
+              branch,
+              lst_file,
+              repo_name: "nugerrit.ntnxdpro.com/nutest-py3-tests",
+              ...(idx === 0 ? { test_names, mode: "handover" } : {}),
+            },
+            { timeout: 60000 }
           ).then((r) => ({ lst_file, ...(r.data || {}) }))
         )
       );
@@ -1107,6 +1197,7 @@ export default function Handover() {
         message: authMessage || responses.find((r) => r.message)?.message || null,
         sourcegraph_url: responses.find((r) => r.sourcegraph_url)?.sourcegraph_url || null,
         error: responses.find((r) => r.error)?.error || null,
+        milestone: responses.find((r) => r.milestone_message) || null,
       });
     } catch (err) {
       console.error("LST validation error:", err);
@@ -1185,6 +1276,7 @@ export default function Handover() {
           user_name: user?.name || user?.username,
           test_owner: testOwner,
           handover_tickets: handoverTicketsList,
+          update_handover_ticket: updateHandoverTicket,
           reviewers: reviewersList.length ? reviewersList : undefined,
           cr_subject: finalCrSubject,
           cr_description: finalCrDescription,
@@ -1196,7 +1288,7 @@ export default function Handover() {
         setHandoverCrResult({ success: true, manual: true, message: res.data.message || "Manual CR steps generated below." });
         setHandoverDataLocked(true);
       } else if (res.data.success) {
-        setHandoverCrResult({ success: true, cr_url: res.data.cr_url, message: res.data.message, already_present: res.data.already_present || [], to_add: res.data.to_add || [] });
+        setHandoverCrResult({ success: true, cr_url: res.data.cr_url, message: res.data.message, already_present: res.data.already_present || [], to_add: res.data.to_add || [], ticket_comment: res.data.ticket_comment || null });
         setHandoverDataLocked(true);
       } else if (res.data.already_present?.length > 0 && (!res.data.to_add || res.data.to_add.length === 0)) {
         setHandoverCrResult({ success: false, message: res.data.message || "All tests already in LST file.", already_present: res.data.already_present, to_add: [] });
@@ -1385,11 +1477,16 @@ export default function Handover() {
     setDeprecationCrResult(null);
     try {
       const located = await Promise.all(
-        lst_files.map((lst_file) =>
+        lst_files.map((lst_file, idx) =>
           api.post(
             VALIDATE_LST_API,
-            { branch, lst_file, repo_name: "nugerrit.ntnxdpro.com/nutest-py3-tests" },
-            { timeout: 30000 }
+            {
+              branch,
+              lst_file,
+              repo_name: "nugerrit.ntnxdpro.com/nutest-py3-tests",
+              ...(idx === 0 ? { test_names: test_names.slice(0, 20), mode: "deprecation" } : {}),
+            },
+            { timeout: 60000 }
           ).then((r) => ({ lst_file, ...(r.data || {}) }))
             .catch((err) => ({
               lst_file,
@@ -1412,6 +1509,7 @@ export default function Handover() {
             || (detail && (detail.branch_valid === true ? null : detail.branch_error))
             || detail?.error
             || "Branch or LST file could not be validated.",
+          milestone: located.find((r) => r.milestone_message) || null,
         });
         return;
       }
@@ -1446,6 +1544,7 @@ export default function Handover() {
         branch_valid: true,
         file_valid: true,
         error: firstError ? firstError.error : null,
+        milestone: located.find((r) => r.milestone_message) || null,
       });
     } catch (err) {
       let errorMsg = "Check failed";
@@ -1677,15 +1776,13 @@ export default function Handover() {
     selectedTestCases.forEach((tc) => {
       const bugType = (handoverBugTypeMap[tc.test_name] || "").trim();
       if (!bugType) return;
-      const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-      const hasBlocked = bugTypes.some((bt) => bt.includes("Test Bug") || bt.includes("Environment"));
-      if (hasBlocked) {
+      if (!bugTypesAllowHandover(bugType) && splitBugTypes(bugType).some((bt) => isTestBugLabel(bt) || isEnvironmentBugLabel(bt))) {
         problematicTests.push(tc.test_name);
       }
     });
     
     if (problematicTests.length > 0) {
-      alert(`Cannot record handover: The following SELECTED test case(s) contain Test Bug or Environment bug types:\n${problematicTests.join("\n")}\n\nPlease uncheck these test cases if you want to proceed with handover for the remaining test cases. Only Product Bug (without Test Bug or Environment) is allowed.`);
+      alert(`Cannot record handover: The following SELECTED test case(s) contain Test Bug or Environment bug types without a Product Bug:\n${problematicTests.join("\n")}\n\nPlease uncheck these test cases if you want to proceed with handover for the remaining test cases. A Product Bug is enough even when a Test Bug is also listed. Environment still blocks.`);
       return;
     }
     
@@ -1742,15 +1839,13 @@ export default function Handover() {
     selectedTestCases.forEach((tc) => {
       const bugType = (handoverBugTypeMap[tc.test_name] || "").trim();
       if (!bugType) return;
-      const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-      const hasBlocked = bugTypes.some((bt) => bt.includes("Test Bug") || bt.includes("Environment"));
-      if (hasBlocked) {
+      if (!bugTypesAllowHandover(bugType) && splitBugTypes(bugType).some((bt) => isTestBugLabel(bt) || isEnvironmentBugLabel(bt))) {
         problematicTests.push(tc.test_name);
       }
     });
 
     if (problematicTests.length > 0) {
-      alert(`Cannot save handover: The following SELECTED test case(s) contain Test Bug or Environment bug types:\n${problematicTests.join("\n")}`);
+      alert(`Cannot save handover: The following SELECTED test case(s) contain Test Bug or Environment bug types without a Product Bug:\n${problematicTests.join("\n")}`);
       return;
     }
 
@@ -1859,15 +1954,13 @@ export default function Handover() {
     selectedTestCases.forEach((tc) => {
       const bugType = (handoverBugTypeMap[tc.test_name] || "").trim();
       if (!bugType) return;
-      const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-      const hasBlocked = bugTypes.some((bt) => bt.includes("Test Bug") || bt.includes("Environment"));
-      if (hasBlocked) {
+      if (!bugTypesAllowHandover(bugType) && splitBugTypes(bugType).some((bt) => isTestBugLabel(bt) || isEnvironmentBugLabel(bt))) {
         problematicTests.push(tc.test_name);
       }
     });
 
     if (problematicTests.length > 0) {
-      alert(`Cannot record handover: The following SELECTED test case(s) contain Test Bug or Environment bug types:\n${problematicTests.join("\n")}`);
+      alert(`Cannot record handover: The following SELECTED test case(s) contain Test Bug or Environment bug types without a Product Bug:\n${problematicTests.join("\n")}`);
       return;
     }
 
@@ -1956,6 +2049,7 @@ export default function Handover() {
           user_email: user?.email,
           user_name: user?.name || user?.username,
           handover_tickets: handoverTicketsList,
+          update_handover_ticket: updateHandoverTicket,
           reviewers: reviewersList,
           cr_subject: finalCrSubject,
           cr_description: finalCrDescription,
@@ -1975,6 +2069,7 @@ export default function Handover() {
           message: res.data.message,
           already_present: res.data.already_present || [],
           to_add: res.data.to_add || [],
+          ticket_comment: res.data.ticket_comment || null,
         };
       } else if (res.data.already_present?.length > 0 && (!res.data.to_add || res.data.to_add.length === 0)) {
         crResult = { success: false, message: res.data.message || "All tests already in LST file.", already_present: res.data.already_present, to_add: [] };
@@ -2186,17 +2281,7 @@ export default function Handover() {
                             if (isValidated) return true;
                             
                             const bugType = (handoverBugTypeMap[tc.test_name] || tc.bug_type || "").trim();
-                            if (!bugType) return false;
-                            const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-                            const hasTestBug = bugTypes.some((bt) => {
-                              const btLower = bt.toLowerCase();
-                              return btLower.includes("test bug") || btLower.includes("testbed") || btLower.includes("environment");
-                            });
-                            const hasProductBug = bugTypes.some((bt) => {
-                              const btLower = bt.toLowerCase();
-                              return btLower.includes("product bug") || (btLower.includes("product") && btLower.includes("bug") && !btLower.includes("test"));
-                            });
-                            return hasProductBug && !hasTestBug;
+                            return bugTypesAllowHandover(bugType);
                           });
                           
                           // Get all passed test cases
@@ -2219,17 +2304,7 @@ export default function Handover() {
                               if (isValidated) return true;
                               
                               const bugType = (handoverBugTypeMap[tc.test_name] || tc.bug_type || "").trim();
-                              if (!bugType) return false;
-                              const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-                              const hasTestBug = bugTypes.some((bt) => {
-                                const btLower = bt.toLowerCase();
-                                return btLower.includes("test bug") || btLower.includes("testbed") || btLower.includes("environment");
-                              });
-                              const hasProductBug = bugTypes.some((bt) => {
-                                const btLower = bt.toLowerCase();
-                                return btLower.includes("product bug") || (btLower.includes("product") && btLower.includes("bug") && !btLower.includes("test"));
-                              });
-                              return hasProductBug && !hasTestBug;
+                              return bugTypesAllowHandover(bugType);
                             });
                             
                             const passedTestCases = (handoverAnalysis.test_cases || []).filter((tc) => isPassedTest(tc));
@@ -2273,19 +2348,7 @@ export default function Handover() {
                       if (isPassed) return true;
                       
                       // For non-passed test cases, only allow Product Bug
-                      if (!bugType) return false; // Untriaged and not passed - not allowed
-                      const bugTypes = bugType.split(",").map((bt) => bt.trim()).filter(Boolean);
-                      // Case-insensitive check for Test Bug or Environment
-                      const hasTestBug = bugTypes.some((bt) => {
-                        const btLower = bt.toLowerCase();
-                        return btLower.includes("test bug") || btLower.includes("testbed") || btLower.includes("environment");
-                      });
-                      // Case-insensitive check for Product Bug (also check for "product" and "bug" together)
-                      const hasProductBug = bugTypes.some((bt) => {
-                        const btLower = bt.toLowerCase();
-                        return btLower.includes("product bug") || (btLower.includes("product") && btLower.includes("bug") && !btLower.includes("test"));
-                      });
-                      return hasProductBug && !hasTestBug; // Only Product Bug without Test Bug/Environment
+                      return bugTypesAllowHandover(bugType);
                     })();
                     return (
                       <tr key={tc.test_name}>
@@ -2465,6 +2528,15 @@ export default function Handover() {
                       type="text"
                       value={handoverCreateLstFile}
                       onChange={(e) => { setHandoverCreateLstFile(e.target.value); setHandoverValidation(null); }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return;
+                        e.preventDefault();
+                        const f = (handoverCreateLstFile || "").trim();
+                        if (!f || handoverDataLocked) return;
+                        setHandoverCreateLstFiles((prev) => Array.from(new Set([...(prev || []), f])));
+                        setHandoverCreateLstFile("");
+                        setHandoverValidation(null);
+                      }}
                       placeholder="e.g. test_sets/milestones/7.3.0.98/zookeeper.lst"
                       disabled={handoverDataLocked}
                       style={{ padding: "8px 12px", fontSize: "13px", width: "100%", flex: 1, minWidth: "420px", border: "1px solid #d1d5db", borderRadius: "4px", boxSizing: "border-box", backgroundColor: handoverDataLocked ? "#f3f4f6" : "white", opacity: handoverDataLocked ? 0.7 : 1 }}
@@ -2520,11 +2592,11 @@ export default function Handover() {
                       )}
                     </div>
                     {Array.isArray(handoverLstSuggestion?.candidates) && handoverLstSuggestion.candidates.length > 0 && (
-                      <div style={{ marginTop: "8px", padding: "10px", border: "1px solid #dbeafe", borderRadius: "6px", background: "#f8fbff", width: "100%" }}>
+                      <div style={{ marginTop: "8px", padding: "10px", border: "1px solid #dbeafe", borderRadius: "6px", background: "#f8fbff", width: "100%", maxHeight: "220px", overflowY: "auto" }}>
                         <div style={{ fontSize: "12px", color: "#1e3a8a", fontWeight: 600, marginBottom: "6px" }}>
                           Click to select suggested LST files (you can select multiple)
                         </div>
-                        {handoverLstSuggestion.candidates.slice(0, 4).map((c) => {
+                        {handoverLstSuggestion.candidates.map((c) => {
                           const file = c.lst_file || "";
                           const selected = getResolvedLstFiles().includes(file);
                           return (
@@ -2586,7 +2658,18 @@ export default function Handover() {
                   </div>
                   <div style={{ marginBottom: "10px" }}>
                     <label style={{ display: "block", marginBottom: "4px", fontSize: "13px" }}>Handover ticket(s), comma-separated <span style={{ color: "#dc2626" }}>*</span></label>
-                    <input type="text" value={handoverTicketsExtra} onChange={(e) => { setHandoverTicketsExtra(e.target.value); }} placeholder="ENG-123, ENG-456" disabled={handoverDataLocked} style={{ padding: "8px 12px", fontSize: "13px", width: "100%", maxWidth: "400px", border: "1px solid #d1d5db", borderRadius: "4px", boxSizing: "border-box", backgroundColor: handoverDataLocked ? "#f3f4f6" : "white", opacity: handoverDataLocked ? 0.7 : 1 }} />
+                    <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                      <input type="text" value={handoverTicketsExtra} onChange={(e) => { setHandoverTicketsExtra(e.target.value); }} placeholder="ENG-123, ENG-456" disabled={handoverDataLocked} style={{ padding: "8px 12px", fontSize: "13px", width: "100%", maxWidth: "400px", border: "1px solid #d1d5db", borderRadius: "4px", boxSizing: "border-box", backgroundColor: handoverDataLocked ? "#f3f4f6" : "white", opacity: handoverDataLocked ? 0.7 : 1 }} />
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#0f172a", cursor: handoverDataLocked ? "not-allowed" : "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={updateHandoverTicket}
+                          disabled={handoverDataLocked}
+                          onChange={(e) => setUpdateHandoverTicket(e.target.checked)}
+                        />
+                        Update ticket
+                      </label>
+                    </div>
                   </div>
                   <div style={{ marginBottom: "10px" }}>
                     <label style={{ display: "block", marginBottom: "4px", fontSize: "13px" }}>Reviewers (type name to search)</label>
@@ -2614,7 +2697,7 @@ export default function Handover() {
                             "Validating..."
                           ) : ""}
                         >
-                          {handoverValidating ? "Validating..." : "Validate LST"}
+                          {handoverValidating ? "Validating..." : "Validate"}
                         </button>
                       );
                     })()}
@@ -2666,6 +2749,13 @@ export default function Handover() {
                         </>
                       )}
                       {handoverValidation.sourcegraph_url && <div style={{ marginTop: "8px" }}><a href={handoverValidation.sourcegraph_url} target="_blank" rel="noreferrer">Verify in Sourcegraph →</a></div>}
+                      <MilestoneCoverage
+                        coverage={handoverValidation.milestone}
+                        onUseSuggestion={(file) => {
+                          setHandoverCreateLstFiles((prev) => Array.from(new Set([...(prev || []), file])));
+                          setHandoverCreateLstFile(file);
+                        }}
+                      />
                     </div>
                   )}
                   {/* Validation requirements check */}
@@ -2789,6 +2879,16 @@ export default function Handover() {
                           </a>
                         )}
                       </p>
+                      {handoverCrResult.ticket_comment && (
+                        <p style={{ margin: "8px 0 0", fontSize: "12px", color: handoverCrResult.ticket_comment.failed?.length ? "#b45309" : "#065f46" }}>
+                          {handoverCrResult.ticket_comment.posted?.length
+                            ? `Commented on ${handoverCrResult.ticket_comment.posted.join(", ")}.`
+                            : "Handover ticket was not updated."}
+                          {handoverCrResult.ticket_comment.failed?.length
+                            ? ` Failed: ${handoverCrResult.ticket_comment.failed.map((f) => `${f.ticket} (${f.error})`).join("; ")}.`
+                            : ""}
+                        </p>
+                      )}
                       {(handoverCrResult.to_add?.length > 0 || handoverCrResult.already_present?.length > 0) && (
                         <div style={{ marginTop: "10px", fontSize: "12px", color: "#065f46" }}>
                           {handoverCrResult.to_add?.length > 0 && (
@@ -3029,6 +3129,16 @@ export default function Handover() {
                               type="text"
                               value={deprecationLstFile}
                               onChange={(e) => { setDeprecationLstFile(e.target.value); setDeprecationValidation(null); setDeprecationCrResult(null); }}
+                              onKeyDown={(e) => {
+                                if (e.key !== "Enter") return;
+                                e.preventDefault();
+                                const f = (deprecationLstFile || "").trim();
+                                if (!f) return;
+                                setDeprecationLstFiles((prev) => Array.from(new Set([...(prev || []), f])));
+                                setDeprecationLstFile("");
+                                setDeprecationValidation(null);
+                                setDeprecationCrResult(null);
+                              }}
                               placeholder="e.g. test_sets/milestones/7.3.0.98/zookeeper.lst"
                               style={{ padding: "8px 12px", fontSize: "13px", width: "100%", flex: 1, minWidth: "420px", border: "1px solid #d1d5db", borderRadius: "4px", boxSizing: "border-box" }}
                             />
@@ -3091,11 +3201,11 @@ export default function Handover() {
                             </p>
                           )}
                           {Array.isArray(deprecationLstSuggestion?.candidates) && deprecationLstSuggestion.candidates.length > 0 && (
-                            <div style={{ marginTop: "8px", padding: "10px", border: "1px solid #dbeafe", borderRadius: "6px", background: "#f8fbff", width: "100%" }}>
+                            <div style={{ marginTop: "8px", padding: "10px", border: "1px solid #dbeafe", borderRadius: "6px", background: "#f8fbff", width: "100%", maxHeight: "220px", overflowY: "auto" }}>
                               <div style={{ fontSize: "12px", color: "#1e3a8a", fontWeight: 600, marginBottom: "6px" }}>
                                 Click to select suggested LST files (you can select multiple)
                               </div>
-                              {deprecationLstSuggestion.candidates.slice(0, 4).map((c) => {
+                              {deprecationLstSuggestion.candidates.map((c) => {
                                 const file = c.lst_file || "";
                                 const selected = resolvedDeprecationLstFiles.includes(file);
                                 return (
@@ -3174,7 +3284,7 @@ export default function Handover() {
                             style={depValidateDisabled ? { ...btnTertiaryDisabled } : { ...btnTertiary }}
                             title={!hasDeprecationLst ? "Please enter LST File Path" : (!hasDeprecationBranch ? "Please enter Branch" : (!hasDeprecationTickets ? "Please enter Deprecation ticket(s)" : (selectedCount === 0 ? "Enter testcase name(s) first" : "")))}
                           >
-                            {deprecationValidating ? "Validating..." : "Validate LST"}
+                            {deprecationValidating ? "Validating..." : "Validate"}
                           </button>
                         </div>
                         {deprecationValidation && (
@@ -3251,6 +3361,13 @@ export default function Handover() {
                             ) : (
                               <div style={{ color: "#64748b" }}>No LST files to display</div>
                             )}
+                            <MilestoneCoverage
+                              coverage={deprecationValidation.milestone}
+                              onUseSuggestion={(file) => {
+                                setDeprecationLstFiles((prev) => Array.from(new Set([...(prev || []), file])));
+                                setDeprecationLstFile(file);
+                              }}
+                            />
                           </div>
                         )}
                         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "12px", alignItems: "center" }}>

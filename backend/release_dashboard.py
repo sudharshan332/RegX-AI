@@ -3,6 +3,8 @@
 Feat rows come from the TCMS milestone aggregate. Feat folders are the
 directories directly under the Sourcegraph tree for that release. A sibling
 whose name starts with REGRESSION is the handover folder, not a feat.
+A test listed in a ``Regression_team_owned_lst`` official ``.lst`` on the
+release branch is handed over even when TCMS has not indexed that path yet.
 intransit paths do not count.
 
 The summary view reads the same aggregate with the TCMS milestone filters
@@ -467,7 +469,7 @@ def _merge_test(existing, incoming, release_branch, milestone):
 
 def _color(tests):
     total = len(tests)
-    handed = sum(1 for test in tests if test["in_regression"])
+    handed = sum(1 for test in tests if test.get("in_regression"))
     passed = sum(1 for test in tests if test["result"] == "pass")
     failed = sum(1 for test in tests if test["result"] == "fail")
     not_run = total - passed - failed
@@ -737,7 +739,7 @@ def _owners_from_paths(paths, branch, token, read_file):
     return ", ".join(names)
 
 
-def _read_lst_graphql(path, branch, token):
+def _read_lst_graphql(path, branch, token, limit=8000):
     """Read one file through the Sourcegraph GraphQL API."""
     query = (
         "query RepoFile($repo: String!, $rev: String!, $path: String!) {"
@@ -748,7 +750,272 @@ def _read_lst_graphql(path, branch, token):
     text = blob.get("content") if isinstance(blob, dict) else ""
     if not _looks_like_lst(text):
         return ""
-    return text[:8000]
+    if limit and len(text) > limit:
+        return text[:limit]
+    return text
+
+
+_LST_READ_LIMIT = 2000000
+# regression.cdp_nutest_official_*.lst and Regression_cdp_nutest_official*.lst
+_OFFICIAL_REGRESSION_LST_RE = re.compile(r"^regression[._]cdp_nutest_official.*\.lst$", re.I)
+
+
+def _handover_branch(milestone, fallback=""):
+    """Nutest branch that stores this release. 7.6.1 stays on ganges-7.6-stable."""
+    mapped = nutest_branch_for(milestone)
+    if mapped and mapped.get("branch"):
+        return mapped["branch"]
+    return (fallback or "").strip()
+
+
+def milestone_lst_root(milestone, root):
+    """``test_sets/milestones/<version>`` for this release, not a sibling version."""
+    marker = "test_sets/milestones/"
+    text = (root or "").replace("\\", "/").strip("/")
+    idx = text.lower().find(marker)
+    if idx >= 0:
+        version = text[idx + len(marker):].split("/", 1)[0]
+        if version:
+            return marker + version
+    version = (milestone or "").strip().strip("/")
+    if version:
+        return marker + version
+    return text
+
+
+def _official_regression_lst(name):
+    return _OFFICIAL_REGRESSION_LST_RE.match(name or "") is not None
+
+
+def regression_owned_lst_paths(root, branch, token, list_entries, max_depth=8, milestone=None):
+    """``Regression_cdp_nutest_official*`` files under this milestone only.
+
+    The folder layout is not the same on every train. 7.6 keeps them in
+    ``CDP/REGRESSION``, 7.7 nests them under FunctionalTest/REGRESSION/onprem,
+    7.5.x uses ``cdp/onprem``, and master uses ``cdp/REGRESSION/onprem``.
+    The stable signal is the file name, on that release's nutest branch,
+    inside ``test_sets/milestones/<version>/``. Feat folders are skipped.
+    7.6.1 is a folder on ``ganges-7.6-stable``, not its own branch.
+    """
+    start = milestone_lst_root(milestone, root)
+    if not start or not branch:
+        return []
+    found = []
+    seen = set()
+
+    def walk(folder, depth):
+        if depth > max_depth or folder in seen:
+            return
+        if not (folder == start or folder.startswith(start + "/")):
+            return
+        seen.add(folder)
+        try:
+            entries = list_entries(folder, branch, token) or []
+        except Exception as exc:
+            logger.warning("Could not list %s: %s", folder, exc)
+            return
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or "")
+            path = entry.get("path") or "%s/%s" % (folder, name)
+            if not (path == start or path.startswith(start + "/")):
+                continue
+            if entry.get("isDirectory"):
+                if name.lower() == "feats":
+                    continue
+                walk(path, depth + 1)
+                continue
+            if _official_regression_lst(name):
+                found.append(path)
+
+    walk(start, 0)
+    return found
+
+
+def test_names_in_lst(text):
+    """Test names written in one LST file."""
+    from gerrit_lst_cr import canonical_test_name
+    names = []
+    seen = set()
+    for line in (text or "").splitlines():
+        name = canonical_test_name(line)
+        key = name.lower()
+        if name and key not in seen:
+            seen.add(key)
+            names.append(name)
+    return names
+
+
+_LST_NAME_CACHE = {}
+_LST_NAME_CACHE_TTL = 600
+
+
+def official_lst_search_query(repo, branch, milestone_root):
+    """One Sourcegraph query for official regression LST files in this milestone."""
+    root = (milestone_root or "").strip("/")
+    escaped_root = re.escape(root)
+    return (
+        "repo:%s rev:%s file:%s/.*regression[._]cdp_nutest_official.*\\.lst count:1000"
+        % (repo, branch, escaped_root)
+    )
+
+
+def search_official_regression_lsts(root, branch, token, milestone=None):
+    """Find official LST paths with one search instead of walking the tree."""
+    start = milestone_lst_root(milestone, root)
+    if not start or not branch or not token:
+        return []
+    query = (
+        "query Search($q: String!) { search(query: $q) { results { matchCount results { "
+        "... on FileMatch { file { path } } } } } }"
+    )
+    data = _graphql(query, {"q": official_lst_search_query(_REPO, branch, start)}, token)
+    result_node = (data.get("search") or {}).get("results") or {}
+    match_count = result_node.get("matchCount")
+    results = result_node.get("results") or []
+    if isinstance(match_count, int) and match_count > len(results):
+        logger.warning(
+            "Official regression LST search returned %s of %s files",
+            len(results), match_count,
+        )
+    found = []
+    seen = set()
+    for hit in results:
+        if not isinstance(hit, dict):
+            continue
+        path = str(((hit.get("file") or {}).get("path")) or "").replace("\\", "/")
+        name = path.rsplit("/", 1)[-1]
+        if not path.startswith(start + "/"):
+            continue
+        if not _official_regression_lst(name):
+            continue
+        if path not in seen:
+            seen.add(path)
+            found.append(path)
+    logger.info("Official regression LST search %s@%s -> %s file(s)", branch, start, len(found))
+    return found
+
+
+def load_regression_owned_names(root, branch, token, list_entries=None, read_file=None, milestone=None):
+    """Names present in the release's regression-owned official LST files."""
+    if not token or not root or not branch:
+        return set()
+    cache_key = (branch, milestone_lst_root(milestone, root))
+    cached = _LST_NAME_CACHE.get(cache_key)
+    now = datetime.utcnow().timestamp()
+    if list_entries is None and cached and now - cached[0] < _LST_NAME_CACHE_TTL:
+        return set(cached[1])
+    read_fn = read_file or _read_lst_graphql
+    if list_entries is None:
+        paths = search_official_regression_lsts(root, branch, token, milestone=milestone)
+    else:
+        paths = regression_owned_lst_paths(
+            root, branch, token, list_entries, milestone=milestone,
+        )
+    names = set()
+
+    def read_one(path):
+        try:
+            return read_fn(path, branch, token, _LST_READ_LIMIT) or ""
+        except TypeError:
+            return read_fn(path, branch, token) or ""
+        except Exception as exc:
+            logger.warning("Could not read regression LST %s: %s", path, exc)
+            return ""
+
+    if len(paths) > 1 and read_file is None:
+        workers = min(6, len(paths))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            texts = pool.map(read_one, paths)
+    else:
+        texts = [read_one(path) for path in paths]
+    for text in texts:
+        for name in test_names_in_lst(text):
+            names.add(name.lower())
+    if names:
+        logger.info("Regression-owned LST names for %s: %s", root, len(names))
+    if list_entries is None:
+        _LST_NAME_CACHE[cache_key] = (now, set(names))
+    return names
+
+
+def _tests_for_color(tests):
+    colored = []
+    for test in tests or []:
+        row = dict(test)
+        if "result" not in row:
+            row["result"] = _result_kind(row.get("status"))
+        colored.append(row)
+    return colored
+
+
+def _rewrite_feat_counts(feat):
+    ordered = sorted(
+        feat.get("tests") or [],
+        key=lambda test: (
+            0 if _result_kind(test.get("status")) == "fail" else 1 if not test.get("in_regression") else 2,
+            (test.get("name") or "").lower(),
+        ),
+    )
+    feat["tests"] = ordered
+    color, pass_rate, handed, passed, failed, not_run = _color(_tests_for_color(ordered))
+    feat["color"] = color
+    feat["handed_over"] = handed
+    feat["passed"] = passed
+    feat["failed"] = failed
+    feat["not_run"] = not_run
+    feat["pass_rate"] = pass_rate
+
+
+def apply_regression_lst_handover(dashboard, owned_names):
+    """A feat test listed in a regression-owned official LST is handed over.
+
+    TCMS ``test_sets`` often lag the file on the release branch. Membership
+    in ``Regression_team_owned_lst`` is enough.
+    """
+    wanted = {str(name).strip().lower() for name in (owned_names or []) if str(name).strip()}
+    if not wanted or not isinstance(dashboard, dict):
+        return dashboard
+    changed = False
+    for feat in dashboard.get("feats") or []:
+        hit = False
+        for test in feat.get("tests") or []:
+            key = (test.get("name") or "").strip().lower()
+            if key in wanted and not test.get("in_regression"):
+                test["in_regression"] = True
+                hit = True
+        if hit:
+            _rewrite_feat_counts(feat)
+            changed = True
+    if changed:
+        summary = {"black": 0, "red": 0, "yellow": 0, "green": 0, "not_run": 0}
+        for feat in dashboard.get("feats") or []:
+            summary[feat["color"]] = summary.get(feat["color"], 0) + 1
+        dashboard["summary"] = summary
+    return dashboard
+
+
+def attach_regression_lst_handover(dashboard, list_entries=None, read_file=None, token=None):
+    """Mark feat tests handed over when the release LST files already list them."""
+    if not isinstance(dashboard, dict):
+        return dashboard
+    resolved = token if token is not None else _sourcegraph_token()
+    if read_file is None and not resolved:
+        logger.warning("Regression LST handover skipped: no Sourcegraph token")
+        return dashboard
+    root = dashboard.get("root") or ""
+    branch = _handover_branch(dashboard.get("milestone"), dashboard.get("branch") or "")
+    logger.info("Regression LST handover for %s on %s under %s", dashboard.get("milestone"), branch, root)
+    names = load_regression_owned_names(
+        root,
+        branch,
+        resolved,
+        list_entries=list_entries,
+        read_file=read_file,
+        milestone=dashboard.get("milestone"),
+    )
+    return apply_regression_lst_handover(dashboard, names)
 
 
 def _owner_from_feat_folder(root, feat_name, branch, token, list_lsts, read_file):
@@ -1225,6 +1492,10 @@ def _handover(rows, milestone, root, branch):
     if not info:
         return None
     dashboard = build_dashboard(rows, milestone, root=info["root"], branch=info["branch"])
+    try:
+        attach_regression_lst_handover(dashboard)
+    except Exception as exc:
+        logger.warning("Regression LST handover lookup failed: %s", exc)
     feats = dashboard.get("feats") or []
     tests_total = sum(feat["total"] for feat in feats)
     handed = sum(feat["handed_over"] for feat in feats)
@@ -2257,6 +2528,10 @@ def register_routes(app, jwt_required, fetch_tasks=None, fetch_results=None, qi_
         dashboard = build_dashboard(
             rows, info["milestone"], root=info["root"], branch=info["branch"],
         )
+        try:
+            attach_regression_lst_handover(dashboard)
+        except Exception as exc:
+            logger.warning("Regression LST handover lookup failed: %s", exc)
         try:
             attach_lst_owners(dashboard)
         except Exception as exc:

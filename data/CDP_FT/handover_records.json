@@ -3684,7 +3684,35 @@
       "cr_description": "Reviewers               : shilpa.sattigeri@nutanix.com\nTickets resolved        : ENG-968752\nTests run               : \nTarget release          : master\nCode review URL         :",
       "gerrit_change_id": "605562",
       "cr_url": "https://nugerrit.ntnxdpro.com/c/nutest-py3-tests/+/605562"
+    },
+    {
+      "test_name": "cassandra_medusa.config_change_tests.io_integrity.test_ring_change_with_io_integrity.RingChangeWithIOIntegrityTest.test_ring_change_with_io_integrity___local_cass_down_during_node_attach",
+      "tickets": [
+        "ENG-894846"
+      ],
+      "bug_tickets": [
+        "ENG-894846"
+      ],
+      "handover_tickets": [
+        "eng-12312"
+      ],
+      "handover_date": "2026-12-08T08:49:28.901647",
+      "by_whom": "swapnil.wankhede@nutanix.com",
+      "branch": "ganges-7.6-stable",
+      "lst_file": "experimental/zhijun_zhao/cassandra_luks/cassandra_01.lst",
+      "lst_files": [
+        "experimental/zhijun_zhao/cassandra_luks/cassandra_01.lst"
+      ],
+      "reviewers": [
+        "swapnil.wankhede@nutanix.com"
+      ],
+      "notes": "Handover CR requested via RegX.",
+      "cr_status": "creating",
+      "cr_subject": "new test",
+      "cr_description": "Reviewers               : swapnil.wankhede@nutanix.com\nTickets resolved        : eng-12312\nTests run               : \nTarget release          : ganges-7.6-stable\nCode review URL         :\nconfig: Nested",
+      "commit_message": "new test\n\nReviewers               : swapnil.wankhede@nutanix.com\nTickets resolved        : eng-12312\nTests run               : \nTarget release          : ganges-7.6-stable\nCode review URL         :\nconfig: Nested",
+      "test_owner": "swapnil wankhede"
     }
   ],
-  "updated_at": "2026-09-24T08:30:36.702188"
+  "updated_at": "2026-12-08T08:49:28.902168"
 }

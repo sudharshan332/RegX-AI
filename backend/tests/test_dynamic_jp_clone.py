@@ -17,6 +17,7 @@ from dynamic_jp_clone import (  # noqa: E402
     catalog_test_to_row,
     clear_run_tests_with_tags,
     apply_clone_test_defaults,
+    disable_auto_triage_on_test_failure,
     restore_clone_service,
     is_master_branch,
     nutest_mainline_branch,
@@ -27,6 +28,7 @@ from dynamic_jp_clone import (  # noqa: E402
     resolve_clone_pc_branch,
     upgrade_image_pc_base,
     upgrade_pc_branch_name,
+    apply_user_image_branch,
     is_upgrade_clone,
     name_has_upgrade,
     source_image_branch,
@@ -215,6 +217,47 @@ class TestUpgradeCloneImagePc(unittest.TestCase):
         self.assertFalse(preserve_source_image_fields(payload, {"name": "upgrade_jp"}))
         self.assertEqual(payload["image_branch"], "keep-me")
         self.assertEqual(payload["git"]["branch"], "target")
+
+    def test_confirmed_branch_sets_build_type_and_pc_suffix(self):
+        source = {
+            "name": "nos_upgrade_jp",
+            "image_branch": "ganges-7.5-stable",
+            "image_build_type": "opt",
+            "image_build_selection": "By Latest Smoke Passed",
+        }
+        payload = {
+            "image_branch": "ganges-7.5-stable",
+            "image_build_type": "opt",
+            "image_commit": "abc",
+            "image_gbn": 9,
+            "image_build_selection": "By Commit",
+        }
+        self.assertTrue(preserve_source_image_fields(payload, source))
+        self.assertEqual(payload["image_branch"], "ganges-7.5-stable")
+        self.assertEqual(payload["image_build_type"], "opt")
+
+        self.assertTrue(apply_user_image_branch(payload, "ganges-7.6.1-stable"))
+        self.assertEqual(payload["image_branch"], "ganges-7.6.1-stable")
+        self.assertEqual(payload["image_build_type"], "release")
+        self.assertEqual(payload["image_build_selection"], "By Latest Smoke Passed")
+        self.assertIsNone(payload["image_commit"])
+        self.assertNotIn("image_gbn", payload)
+        self.assertEqual(
+            upgrade_pc_branch_name("ganges-7.6.1-stable", ["ganges-7.6.1-stable-pc"]),
+            "ganges-7.6.1-stable-pc",
+        )
+
+        self.assertTrue(apply_user_image_branch(payload, "master"))
+        self.assertEqual(payload["image_build_type"], "opt")
+        self.assertEqual(upgrade_pc_branch_name("master", ["master-pc"]), "master")
+
+    def test_without_user_branch_source_image_stays(self):
+        source = {"name": "nos_upgrade_jp", "image_branch": "ganges-7.5-stable", "image_build_type": "opt"}
+        payload = {}
+        preserve_source_image_fields(payload, source)
+        self.assertFalse(apply_user_image_branch(payload, ""))
+        self.assertEqual(payload["image_branch"], "ganges-7.5-stable")
+        self.assertEqual(payload["image_build_type"], "opt")
 
 
 class TestBuildType(unittest.TestCase):
@@ -639,6 +682,32 @@ class TestCloneTestDefaults(unittest.TestCase):
     def test_non_dict_is_a_no_op(self):
         self.assertFalse(apply_clone_test_defaults(None))
         self.assertFalse(apply_clone_test_defaults("jp"))
+
+    def test_clone_turns_off_auto_triage_even_when_source_has_it(self):
+        jp = {
+            "triage": {
+                "workflow_id": "692d58692956812f5a9429d6",
+                "enabled": True,
+                "workflow_name": "Triage Genie (Test Based)",
+            },
+            "advanced_options": {"run_tests_with_tags": False, "auto_triage": True},
+            "plugins": {
+                "pre_run": [],
+                "post_run": [
+                    {"name": "EmailPlugin", "args": {}},
+                    {"name": "AutoTriagePlugin", "args": {"on": "test_failure"}},
+                ],
+            },
+        }
+        self.assertTrue(disable_auto_triage_on_test_failure(jp))
+        self.assertFalse(jp["triage"]["enabled"])
+        self.assertEqual(jp["triage"]["workflow_name"], "Triage Genie (Test Based)")
+        self.assertFalse(jp["advanced_options"]["auto_triage"])
+        self.assertFalse(jp["advanced_options"]["run_tests_with_tags"])
+        self.assertEqual(
+            [p["name"] for p in jp["plugins"]["post_run"]],
+            ["EmailPlugin"],
+        )
 
 
 class TestRestoreCloneService(unittest.TestCase):
