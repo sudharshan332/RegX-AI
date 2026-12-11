@@ -25074,8 +25074,6 @@ def _collect_lst_files_from_payload(data):
     return out
 
 
-@app.route("/mcp/regression/create-lst-cr", methods=["POST"])
-@jwt_required
 def _handover_under_process_comment(initiator, test_names, cr_url):
     names = [str(n).strip() for n in (test_names or []) if str(n or "").strip()]
     lines = [
@@ -25143,6 +25141,9 @@ def _attach_handover_ticket_comment(data, test_names, payload):
     return payload
 
 
+@app.route("/mcp/regression/create-lst-cr", methods=["POST"])
+@app.route("/api/mcp/regression/create-lst-cr", methods=["POST"])
+@jwt_required
 def create_lst_cr():
     """Create Gerrit CR to add selected handover tests into an LST file using Gerrit HTTP password."""
     if request.method == "OPTIONS":
