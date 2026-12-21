@@ -1772,7 +1772,8 @@ export default function FailedTestcaseAnalysis() {
         const text = id != null && commentEdits[id] !== undefined
           ? String(commentEdits[id])
           : String(r.comments || '');
-        return text.toLowerCase().includes(q);
+        if (text.toLowerCase().includes(q)) return true;
+        return collectResultJiraTickets(r).some(ticket => ticket.toLowerCase().includes(q));
       });
     }
     if (filterException) {
@@ -5533,7 +5534,7 @@ export default function FailedTestcaseAnalysis() {
               </select>
             </div>
             <div className="filter-group filter-group-comment">
-              <label htmlFor="filter-comment">Filter by Comment:</label>
+              <label htmlFor="filter-comment">Filter by Comment/Ticket:</label>
               <input
                 id="filter-comment"
                 type="text"
