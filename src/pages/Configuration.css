@@ -1,0 +1,384 @@
+.config-page {
+  padding: 24px;
+  max-width: 1100px;
+}
+
+.config-header h2 {
+  margin: 0 0 6px;
+}
+
+.config-header p {
+  margin: 0;
+  color: #555;
+}
+
+.config-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.config-tabs button,
+.config-toolbar button,
+.config-form button,
+.config-summary button,
+.config-inline button,
+.config-owner-list button {
+  border: 1px solid #cfd6dd;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.config-tabs button.is-active,
+.config-summary button.is-active,
+.config-inline button.is-primary,
+.config-form button.is-primary,
+.owners-compare-bar button.is-primary {
+  background: #1f4b99;
+  color: #fff;
+  border-color: #1f4b99;
+}
+
+.config-inline button.is-danger,
+.owners-results button.is-danger {
+  background: #dc3545;
+  color: #fff;
+  border-color: #dc3545;
+}
+
+.config-form button:disabled,
+.config-inline button:disabled,
+.config-toolbar button:disabled,
+.owners-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.config-choice {
+  display: flex;
+  gap: 16px;
+}
+
+.config-hint {
+  margin: 0;
+  color: #555;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.config-id-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.config-id-list li {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: #f4f6f8;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.config-toolbar,
+.config-summary,
+.config-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.config-form label,
+.config-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.config-form .config-choice label {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 500;
+}
+
+.config-form input,
+.config-form textarea,
+.config-form select,
+.config-inline input,
+.owners-card input,
+.owners-card select {
+  font-weight: 400;
+  padding: 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.config-error {
+  background: #fdecea;
+  color: #9b1c1c;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.config-status {
+  background: #eef8f0;
+  color: #146c2e;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.config-owner-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.owners-summary-main,
+.owners-summary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-owner-list li label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.config-owner-list details,
+.config-owner-list article {
+  border: 1px solid #e6e8eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.config-owner-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.config-owner-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.config-bucket {
+  border: 1px solid #e6e8eb;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.config-bucket ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.owners-card {
+  border: 1px solid #e6e8eb;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff;
+}
+
+.owners-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.owners-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.owners-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.owners-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 280px;
+  flex: 1;
+}
+
+.owners-branch-input {
+  position: relative;
+}
+
+.owners-branch-status {
+  font-weight: 400;
+  color: #555;
+}
+
+.owners-branch-results {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(16, 24, 40, 0.12);
+}
+
+.owners-branch-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #eef1f5;
+  border-radius: 0;
+  background: #fff;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.owners-branch-results button:last-child {
+  border-bottom: 0;
+}
+
+.owners-branch-results button:hover,
+.owners-branch-results button.is-selected {
+  background: #eef3fb;
+}
+
+.owners-meta {
+  margin: 0;
+  font-size: 13px;
+  color: #333;
+}
+
+.owners-errors {
+  font-size: 13px;
+}
+
+.owners-errors ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.owners-results {
+  border: 1px solid #e6e8eb;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owners-results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.owners-results-bar input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.owners-count {
+  font-size: 13px;
+  color: #555;
+}
+
+.owners-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.owners-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.owners-rows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f2f4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.owners-rows label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.owners-name {
+  overflow-wrap: anywhere;
+}
+
+.owners-owner {
+  margin-left: auto;
+  color: #1f4b99;
+  white-space: nowrap;
+}
