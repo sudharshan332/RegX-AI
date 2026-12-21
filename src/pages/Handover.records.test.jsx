@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Handover from './Handover';
 import api from '../api';
 
@@ -78,10 +78,10 @@ describe('Handover Records tab', () => {
   test('deprecation tab has search and CR fields but no records table', () => {
     render(<Handover />);
     fireEvent.click(screen.getByRole('tab', { name: 'Deprecation' }));
-    expect(screen.getByText(/Saved rows live under the Records tab/i)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/Test name/i)).toBeInTheDocument();
+    expect(screen.getByText(/Paste testcase name/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Testcase name/i)).toBeInTheDocument();
     expect(screen.queryByText(/Found .*handover record/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: /By whom/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Creator' })).not.toBeInTheDocument();
   });
 
   test('records tab lists handover and deprecation fields and extra details', async () => {
@@ -92,20 +92,21 @@ describe('Handover Records tab', () => {
     expect(api.post.mock.calls.some(([url]) => String(url).includes('/handover-records'))).toBe(true);
     expect(api.post.mock.calls.some(([url]) => String(url).includes('/deprecation-records'))).toBe(true);
 
-    expect(await screen.findByText('cdp.foo.test_handover')).toBeInTheDocument();
-    expect(screen.getByText('cdp.bar.test_deprecation')).toBeInTheDocument();
-    expect(screen.getByText('regression_cdp.lst')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Tickets' })).toBeInTheDocument();
-    expect(screen.queryByText(/Handover \/ Jira tickets/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Creator' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Ticket' })).toBeInTheDocument();
     expect(screen.getByText('ENG-123')).toBeInTheDocument();
     expect(screen.getByText('ENT-124312')).toBeInTheDocument();
     expect(screen.getByText('ENG-999')).toBeInTheDocument();
+    expect(screen.getAllByText('alice').length).toBeGreaterThan(0);
+
+    screen.getAllByRole('button', { name: 'Details' }).forEach((btn) => fireEvent.click(btn));
+    expect(screen.getByText('cdp.foo.test_handover')).toBeInTheDocument();
+    expect(screen.getByText('cdp.bar.test_deprecation')).toBeInTheDocument();
+    expect(screen.getByText('regression_cdp.lst')).toBeInTheDocument();
     expect(screen.getByText('Product Bug')).toBeInTheDocument();
     expect(screen.getAllByText('swapnil wankhede').length).toBeGreaterThan(0);
     expect(screen.getByText('creating')).toBeInTheDocument();
     expect(screen.getByText('pending_manual')).toBeInTheDocument();
-
-    screen.getAllByRole('button', { name: 'Details' }).forEach((btn) => fireEvent.click(btn));
     expect(screen.getByText('Handover CR requested via RegX.')).toBeInTheDocument();
     expect(screen.getByText('Deprecation CR requested via RegX.')).toBeInTheDocument();
     expect(screen.getByText('Testcase Handover')).toBeInTheDocument();
@@ -125,7 +126,7 @@ describe('Handover Records tab', () => {
     });
     render(<Handover />);
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    await screen.findByText('cdp.foo.test_handover');
+    await screen.findByRole('columnheader', { name: 'Creator' });
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Details' }).length).toBeGreaterThan(0);
@@ -147,14 +148,14 @@ describe('Handover Records tab', () => {
     });
     render(<Handover />);
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    await screen.findByText('cdp.foo.test_handover');
+    await screen.findByRole('columnheader', { name: 'Creator' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const ownerRow = screen.getByText('cdp.foo.test_handover').closest('tr');
-    const otherRow = screen.getByText('cdp.bar.test_deprecation').closest('tr');
-    expect(within(ownerRow).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
-    expect(within(otherRow).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    fireEvent.click(within(ownerRow).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.queryByText('cdp.foo.test_handover')).not.toBeInTheDocument());
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    expect(deleteButtons).toHaveLength(1);
+    fireEvent.click(deleteButtons[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Details' })).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.queryByText('cdp.foo.test_handover')).not.toBeInTheDocument();
     expect(screen.getByText('cdp.bar.test_deprecation')).toBeInTheDocument();
     expect(api.post.mock.calls.some(([url]) => String(url).includes('/handover-record-delete'))).toBe(true);
   });
@@ -172,9 +173,8 @@ describe('Handover Records tab', () => {
     });
     render(<Handover />);
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    await screen.findByText('cdp.bar.test_deprecation');
+    await screen.findByRole('columnheader', { name: 'Creator' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const row = screen.getByText('cdp.bar.test_deprecation').closest('tr');
-    expect(within(row).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
   });
 });

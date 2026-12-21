@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import * as XLSX from "xlsx";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 import "./Handover.css";
@@ -374,6 +375,95 @@ function ReviewerAutocomplete({ value, onChange, placeholder, disabled, style })
   );
 }
 
+function excelCell(value) {
+  const text = String(value == null ? "" : value);
+  if (/^[=+\-@]/.test(text)) return `'${text}`;
+  return text;
+}
+
+function crDisplay(urlOrId) {
+  const text = String(urlOrId || "").trim();
+  const plus = text.match(/\/\+\/(\d+)/);
+  if (plus) return plus[1];
+  if (text.startsWith("http")) {
+    const id = text.split("/").filter(Boolean).pop();
+    return id || text;
+  }
+  return text;
+}
+
+function exportSavedRecords(groups) {
+  const headers = [
+    "Type",
+    "Date and time",
+    "Creator",
+    "Component",
+    "Branch",
+    "Ticket",
+    "Test owner",
+    "Test name",
+    "CR",
+    "LST files",
+    "Reviewers",
+    "Status",
+  ];
+  const rows = [headers];
+  (groups || []).forEach((group) => {
+    const when = formatRecordWhen(group.date);
+    const whenText = when.date === "-" ? "" : `${when.date}, ${when.time}`;
+    const tests = (group.tests || []).length ? group.tests : [""];
+    tests.forEach((testName) => {
+      rows.push([
+        group.kind === "deprecation" ? "Deprecation" : "Handover",
+        whenText,
+        (group.byWhom || []).map(formatByWhom).join(", "),
+        (group.components || []).join(", "),
+        group.branch || "",
+        (group.tickets || []).join("\n"),
+        (group.owners || []).join(", "),
+        testName,
+        group.crUrl || group.cr || "",
+        (group.lstFiles || []).join("\n"),
+        (group.reviewers || []).map(formatByWhom).join(", "),
+        group.status || "",
+      ].map(excelCell));
+    });
+  });
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  const lastRow = Math.max(rows.length, 1);
+  const lastCol = XLSX.utils.encode_col(headers.length - 1);
+  sheet["!autofilter"] = { ref: `A1:${lastCol}${lastRow}` };
+  sheet["!views"] = [{ state: "frozen", ySplit: 1, xSplit: 0, topLeftCell: "A2" }];
+  sheet["!cols"] = [
+    { wch: 14 },
+    { wch: 24 },
+    { wch: 28 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 28 },
+    { wch: 72 },
+    { wch: 18 },
+    { wch: 64 },
+    { wch: 28 },
+    { wch: 16 },
+  ];
+  for (let r = 1; r < rows.length; r += 1) {
+    const crCell = XLSX.utils.encode_cell({ r, c: 8 });
+    const url = rows[r][8];
+    if (url && String(url).replace(/^'/, "").startsWith("http") && sheet[crCell]) {
+      const target = String(url).replace(/^'/, "");
+      sheet[crCell].l = { Target: target };
+      sheet[crCell].v = crDisplay(target);
+      delete sheet[crCell].w;
+    }
+  }
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Records");
+  const stamp = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(book, `handover-deprecation-records-${stamp}.xlsx`);
+}
+
 function formatRecordWhen(isoDateStr) {
   if (!isoDateStr) return { date: "-", time: "-" };
   try {
@@ -433,6 +523,8 @@ function groupSavedRecords(rows) {
     const seenWhom = new Set();
     const lstFiles = [];
     const tickets = [];
+    const owners = [];
+    const seenOwners = new Set();
     const reviewers = [];
     group.rows.forEach((r) => {
       const component = recordComponent(r);
@@ -451,6 +543,11 @@ function groupSavedRecords(rows) {
       uniqueTickets(r.handover_tickets, r.jira_tickets, r.tickets, r.bug_tickets).forEach((t) => {
         if (!tickets.includes(t)) tickets.push(t);
       });
+      const owner = String(r.test_owner || r.owner || "").trim();
+      if (owner && !seenOwners.has(owner.toLowerCase())) {
+        seenOwners.add(owner.toLowerCase());
+        owners.push(owner);
+      }
       (Array.isArray(r.reviewers) ? r.reviewers : []).forEach((rev) => {
         const value = String(rev || "").trim();
         if (value && !reviewers.includes(value)) reviewers.push(value);
@@ -462,7 +559,11 @@ function groupSavedRecords(rows) {
       byWhom,
       lstFiles,
       tickets,
+      owners,
       reviewers,
+      notes: group.rows.map((r) => String(r.notes || "").trim()).filter(Boolean),
+      bugTypes: group.rows.map((r) => String(r.bug_type || "").trim()).filter((v, i, all) => v && all.indexOf(v) === i),
+      subjects: group.rows.map((r) => String(r.cr_subject || r.commit_message || "").trim()).filter((v, i, all) => v && all.indexOf(v) === i),
       tests: group.rows.map((r) => r.test_name).filter(Boolean),
       status: group.rows.map((r) => r.cr_status).find(Boolean) || "",
       canDelete: group.rows.some((r) => r.can_delete),
@@ -553,6 +654,11 @@ export default function Handover() {
   const [recordsError, setRecordsError] = useState(null);
   const [recordsExpanded, setRecordsExpanded] = useState(new Set());
   const [recordsEditMode, setRecordsEditMode] = useState(false);
+  const [recordsType, setRecordsType] = useState("");
+  const [recordsBranch, setRecordsBranch] = useState("");
+  const [recordsByWhom, setRecordsByWhom] = useState("");
+  const [recordsOwner, setRecordsOwner] = useState("");
+  const [recordsComponent, setRecordsComponent] = useState("");
 
   const getAuthHeaders = () => {
     if (user?.email) return { "X-User-Email": user.email };
@@ -1453,6 +1559,37 @@ export default function Handover() {
     () => groupSavedRecords(visibleSavedRecords),
     [visibleSavedRecords]
   );
+
+  const recordFilterOptions = useMemo(() => {
+    const branches = new Set();
+    const people = new Set();
+    const owners = new Set();
+    const components = new Set();
+    groupedSavedRecords.forEach((group) => {
+      if (group.branch) branches.add(group.branch);
+      group.byWhom.forEach((who) => people.add(who));
+      (group.owners || []).forEach((owner) => owners.add(owner));
+      group.components.forEach((component) => components.add(component));
+    });
+    const sort = (values) => Array.from(values).sort((a, b) => a.localeCompare(b));
+    return {
+      branches: sort(branches),
+      people: sort(people),
+      owners: sort(owners),
+      components: sort(components),
+    };
+  }, [groupedSavedRecords]);
+
+  const filteredSavedRecords = useMemo(() => {
+    return groupedSavedRecords.filter((group) => {
+      if (recordsType && group.kind !== recordsType) return false;
+      if (recordsBranch && group.branch !== recordsBranch) return false;
+      if (recordsByWhom && !group.byWhom.includes(recordsByWhom)) return false;
+      if (recordsOwner && !(group.owners || []).includes(recordsOwner)) return false;
+      if (recordsComponent && !group.components.includes(recordsComponent)) return false;
+      return true;
+    });
+  }, [groupedSavedRecords, recordsType, recordsBranch, recordsByWhom, recordsOwner, recordsComponent]);
 
   const canEditAnyVisible = visibleSavedRecords.some((r) => r.can_delete);
 
@@ -3500,6 +3637,14 @@ export default function Handover() {
               >
                 {recordsLoading ? "Loading..." : "Search"}
               </button>
+              <button
+                type="button"
+                onClick={() => exportSavedRecords(filteredSavedRecords)}
+                disabled={!filteredSavedRecords.length}
+                style={{ padding: "8px 16px", background: filteredSavedRecords.length ? "#1d4ed8" : "#94a3b8", color: "white", border: "none", borderRadius: "4px", cursor: filteredSavedRecords.length ? "pointer" : "not-allowed", fontWeight: "500" }}
+              >
+                Export
+              </button>
               {canEditAnyVisible && (
                 <button
                   type="button"
@@ -3510,6 +3655,28 @@ export default function Handover() {
                 </button>
               )}
             </div>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+              {[
+                ["Type", recordsType, setRecordsType, [["", "All types"], ["handover", "Handover"], ["deprecation", "Deprecation"]]],
+                ["Branch", recordsBranch, setRecordsBranch, [["", "All branches"], ...recordFilterOptions.branches.map((v) => [v, v])]],
+                ["Creator", recordsByWhom, setRecordsByWhom, [["", "All creators"], ...recordFilterOptions.people.map((v) => [v, formatByWhom(v)])]],
+                ["Test owner", recordsOwner, setRecordsOwner, [["", "All owners"], ...recordFilterOptions.owners.map((v) => [v, v])]],
+                ["Component", recordsComponent, setRecordsComponent, [["", "All components"], ...recordFilterOptions.components.map((v) => [v, v])]],
+              ].map(([label, value, setValue, options]) => (
+                <label key={label} style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", color: "#475569", fontWeight: 600 }}>
+                  {label}
+                  <select
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    style={{ minWidth: "140px", padding: "7px 8px", fontSize: "13px", border: "1px solid #ddd", borderRadius: "4px", fontWeight: 500, color: "#0f172a" }}
+                  >
+                    {options.map(([optValue, optLabel]) => (
+                      <option key={optValue || "all"} value={optValue}>{optLabel}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
             {recordsError && (
               <div style={{ marginTop: "8px", padding: "10px 12px", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "6px", color: "#991b1b", fontSize: "13px" }}>
                 {recordsError}
@@ -3517,8 +3684,8 @@ export default function Handover() {
             )}
             {!recordsLoading && !recordsError && (
               <p style={{ margin: "8px 0 0", fontSize: "13px", color: "#64748b" }}>
-                {groupedSavedRecords.length} CR{groupedSavedRecords.length === 1 ? "" : "s"}
-                {" "}({visibleSavedRecords.length} test{visibleSavedRecords.length === 1 ? "" : "s"})
+                {filteredSavedRecords.length} CR{filteredSavedRecords.length === 1 ? "" : "s"}
+                {" "}({filteredSavedRecords.reduce((sum, group) => sum + group.tests.length, 0)} test{filteredSavedRecords.reduce((sum, group) => sum + group.tests.length, 0) === 1 ? "" : "s"})
               </p>
             )}
           </div>
@@ -3533,7 +3700,13 @@ export default function Handover() {
             </div>
           )}
 
-          {!recordsLoading && visibleSavedRecords.length > 0 && (
+          {!recordsLoading && visibleSavedRecords.length > 0 && filteredSavedRecords.length === 0 && !recordsError && (
+            <div className="ho-card" style={{ marginTop: "12px", fontSize: "14px", color: "#64748b" }}>
+              No records match these filters.
+            </div>
+          )}
+
+          {!recordsLoading && filteredSavedRecords.length > 0 && (
             <div className="ho-card ho-records-wrap">
               <div className="ho-records-scroll">
                 <table className="ho-table ho-records-table">
@@ -3541,17 +3714,18 @@ export default function Handover() {
                     <tr>
                       <th className="col-status">CR</th>
                       <th className="col-type">Type</th>
-                      <th className="col-date">Date</th>
-                      <th className="col-date">Time</th>
-                      <th className="col-whom">By whom</th>
+                      <th className="col-date">Date and time</th>
+                      <th className="col-whom">Creator</th>
                       <th className="col-branch">Component</th>
                       <th className="col-branch">Branch</th>
+                      <th className="col-tickets">Ticket</th>
+                      <th className="col-whom">Test owner</th>
                       <th className="col-name">Tests</th>
                       <th className="col-actions">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {groupedSavedRecords.map((group) => {
+                    {filteredSavedRecords.map((group) => {
                       const expanded = recordsExpanded.has(group.key);
                       const when = formatRecordWhen(group.date);
                       const statusKey = String(group.status || "").replace(/\s+/g, "_");
@@ -3575,8 +3749,7 @@ export default function Handover() {
                                 {group.kind === "deprecation" ? "Deprecation" : "Handover"}
                               </span>
                             </td>
-                            <td className="col-date">{when.date}</td>
-                            <td className="col-date">{when.time}</td>
+                            <td className="col-date">{when.date === "-" ? "-" : `${when.date}, ${when.time}`}</td>
                             <td className="col-whom">
                               <span className="ho-records-ellipsis" title={group.byWhom.join(", ")}>
                                 {group.byWhom.length ? group.byWhom.map(formatByWhom).join(", ") : "-"}
@@ -3587,6 +3760,14 @@ export default function Handover() {
                             </td>
                             <td className="col-branch">
                               <span className="ho-records-ellipsis" title={group.branch || ""}>{group.branch || "-"}</span>
+                            </td>
+                            <td className="col-tickets">
+                              <TicketLinks tickets={group.tickets} />
+                            </td>
+                            <td className="col-whom">
+                              <span className="ho-records-ellipsis" title={group.owners.join(", ")}>
+                                {group.owners.length ? group.owners.join(", ") : "-"}
+                              </span>
                             </td>
                             <td className="col-name">{group.tests.length}</td>
                             <td className="col-actions">
@@ -3612,7 +3793,7 @@ export default function Handover() {
                           </tr>
                           {expanded && (
                             <tr className="ho-records-detail-row">
-                              <td colSpan={9}>
+                              <td colSpan={10}>
                                 <div className="ho-records-detail-block">
                                   <div className="ho-records-detail-label">
                                     {group.kind === "deprecation" ? "Deprecated test cases" : "Handover test cases"}
@@ -3638,6 +3819,28 @@ export default function Handover() {
                                   <div className="ho-records-detail-label">Reviewers</div>
                                   <div>{group.reviewers.length ? group.reviewers.map(formatByWhom).join(", ") : "-"}</div>
                                 </div>
+                                {group.bugTypes.length > 0 && (
+                                  <div className="ho-records-detail-block">
+                                    <div className="ho-records-detail-label">Bug type</div>
+                                    <div>{group.bugTypes.join(", ")}</div>
+                                  </div>
+                                )}
+                                {group.subjects.length > 0 && (
+                                  <div className="ho-records-detail-block">
+                                    <div className="ho-records-detail-label">Subject</div>
+                                    {group.subjects.map((text) => (
+                                      <div key={text}>{text}</div>
+                                    ))}
+                                  </div>
+                                )}
+                                {group.notes.length > 0 && (
+                                  <div className="ho-records-detail-block">
+                                    <div className="ho-records-detail-label">Notes</div>
+                                    {group.notes.map((text) => (
+                                      <div key={text}>{text}</div>
+                                    ))}
+                                  </div>
+                                )}
                                 <div className="ho-records-detail-block">
                                   <div className="ho-records-detail-label">CR status</div>
                                   {group.status ? (

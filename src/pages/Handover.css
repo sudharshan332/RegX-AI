@@ -327,6 +327,7 @@
 
 .ho-records-scroll {
   overflow: auto;
+  max-width: 100%;
   max-height: min(70vh, 760px);
 }
 
@@ -354,7 +355,7 @@
 
 .ho-records-table .col-type { width: 118px; }
 .ho-records-table .col-name { min-width: 220px; max-width: 280px; }
-.ho-records-table .col-date { width: 118px; white-space: nowrap; }
+.ho-records-table .col-date { width: 176px; white-space: nowrap; }
 .ho-records-table .col-lst { min-width: 160px; max-width: 220px; }
 .ho-records-table .col-branch { width: 108px; max-width: 140px; }
 .ho-records-table .col-tickets { min-width: 128px; max-width: 180px; }
@@ -362,12 +363,13 @@
 .ho-records-table .col-whom { width: 128px; max-width: 148px; }
 .ho-records-table .col-status { width: 128px; white-space: nowrap; }
 .ho-records-table .col-actions {
-  width: 112px;
-  position: sticky;
-  right: 0;
-  z-index: 2;
+  width: 96px;
+  white-space: nowrap;
   background: #fff;
-  box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.12);
+}
+
+.ho-records-table thead th.col-actions {
+  background: #f8fafc !important;
 }
 
 .ho-records-table tbody tr:nth-child(even) > td {
