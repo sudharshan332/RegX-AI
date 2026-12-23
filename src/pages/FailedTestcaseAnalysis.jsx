@@ -36,6 +36,17 @@ export function collectResultJiraTickets(result) {
   return [...new Set((result?.jira_tickets || []).map(t => String(t).trim()).filter(Boolean))];
 }
 
+export function resultMatchesCommentOrTicket(result, query, commentEdits = {}) {
+  const terms = String(query || '').split(',').map(part => part.trim().toLowerCase()).filter(Boolean);
+  if (!terms.length) return true;
+  const id = result?.testcase_id;
+  const text = (id != null && commentEdits[id] !== undefined
+    ? String(commentEdits[id])
+    : String(result?.comments || '')).toLowerCase();
+  const tickets = collectResultJiraTickets(result).map(ticket => ticket.toLowerCase());
+  return terms.some(term => text.includes(term) || tickets.some(ticket => ticket.includes(term)));
+}
+
 export function fluxFirstJiraKey(result) {
   return collectResultJiraTickets(result)[0] || '';
 }
@@ -1766,15 +1777,7 @@ export default function FailedTestcaseAnalysis() {
     if (filterFailureStage) filtered = filtered.filter(r => r.failure_stage === filterFailureStage);
     if (filterIntermittent) filtered = filtered.filter(r => getIntermittentLabel(r) === filterIntermittent);
     if (filterComment.trim()) {
-      const q = filterComment.trim().toLowerCase();
-      filtered = filtered.filter(r => {
-        const id = r.testcase_id;
-        const text = id != null && commentEdits[id] !== undefined
-          ? String(commentEdits[id])
-          : String(r.comments || '');
-        if (text.toLowerCase().includes(q)) return true;
-        return collectResultJiraTickets(r).some(ticket => ticket.toLowerCase().includes(q));
-      });
+      filtered = filtered.filter(r => resultMatchesCommentOrTicket(r, filterComment, commentEdits));
     }
     if (filterException) {
       const want = filterException === EMPTY_EXCEPTION_KEY ? '' : filterException;
@@ -5540,6 +5543,7 @@ export default function FailedTestcaseAnalysis() {
                 type="text"
                 className="filter-input"
                 value={filterComment}
+                placeholder="Comment or ENG-1, ENG-2"
                 onChange={e => setFilterComment(e.target.value)}
               />
             </div>
